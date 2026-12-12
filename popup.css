@@ -1,20 +1,22 @@
-/* LazyMusician — styled after ikmalahmad.my: orange / mint / ink, Anton display type, DM Sans text. */
+/* LazyMusician — after ikmalahmad.my (Anton display type, DM Sans text, orange / mint / ink),
+   on a light background so small text stays easy to read. */
 :root {
-  --o: #ff3c00;      /* orange background */
-  --m: #c8f5d0;      /* mint: display type, fills */
+  --bg: #f7f5f0;     /* light warm background */
+  --o: #ff3c00;      /* orange: big headings and highlights only */
+  --m: #c8f5d0;      /* mint: text on dark buttons */
   --k: #161616;      /* ink: body text, controls */
-  --k2: rgba(22, 22, 22, 0.62); /* secondary text */
-  --line: rgba(22, 22, 22, 0.28);
+  --k2: #55524c; /* secondary text */
+  --line: rgba(22, 22, 22, 0.16);
   --display: Anton, "Arial Narrow", Impact, sans-serif;
   --text: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
-html { background: var(--o); }
+html { background: var(--bg); }
 body {
   width: 380px;
   margin: 0;
   padding: 16px 18px 18px;
-  background: var(--o);
+  background: var(--bg);
   color: var(--k);
   font: 400 14px/1.45 var(--text);
   -webkit-font-smoothing: antialiased;
@@ -23,7 +25,7 @@ b, strong { font-weight: 700; }
 
 /* ---------- header ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; }
-.brand { font-weight: 500; font-size: 15px; letter-spacing: 0.08em; color: var(--m); }
+.brand { font-weight: 700; font-size: 15px; letter-spacing: 0.08em; color: var(--o); }
 .where { font-size: 13px; color: var(--k2); margin: 6px 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .where b { color: var(--k); font-weight: 700; }
 .error { background: var(--k); color: var(--m); padding: 10px 12px; margin: 0 0 12px; font-size: 13px; border-radius: 4px; }
@@ -53,7 +55,7 @@ input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; h
 input[type='range']::-webkit-slider-runnable-track { height: 2px; background: var(--k); border-radius: 2px; }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px;
-  border-radius: 50%; background: var(--m); border: 1.5px solid var(--k);
+  border-radius: 50%; background: var(--o); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--k);
 }
 .band input[type='range']::-webkit-slider-runnable-track { width: 2px; height: auto; }
 .band input[type='range']::-webkit-slider-thumb { margin-top: 0; margin-left: -6px; }
@@ -64,7 +66,8 @@ input[type='checkbox'] { accent-color: var(--k); width: 15px; height: 15px; marg
 .switch span { position: absolute; inset: 0; border: 1px solid var(--k); border-radius: 99px; cursor: pointer; transition: 0.15s; }
 .switch span::after { content: ''; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; background: var(--k); border-radius: 50%; transition: 0.15s; }
 .switch input:checked + span { background: var(--k); }
-.switch input:checked + span::after { transform: translateX(16px); background: var(--m); }
+.switch input:checked + span { background: var(--o); border-color: var(--o); }
+.switch input:checked + span::after { transform: translateX(16px); background: #fff; }
 
 /* ---------- hero: key + tempo ---------- */
 .hero {
@@ -72,27 +75,27 @@ input[type='checkbox'] { accent-color: var(--k); width: 15px; height: 15px; marg
   border-top: 1px solid var(--k); padding: 12px 0 14px; position: relative;
 }
 .label { font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--k2); }
-.big { font-family: var(--display); font-size: 46px; line-height: 1.02; color: var(--m); text-transform: uppercase; letter-spacing: 0.01em; }
+.big { font-family: var(--display); font-size: 46px; line-height: 1.02; color: var(--o); text-transform: uppercase; letter-spacing: 0.01em; }
 .big small { font-family: var(--text); font-size: 13px; font-weight: 500; color: var(--k); margin-left: 6px; text-transform: none; }
-.sub { font-size: 12.5px; color: var(--k); min-height: 18px; }
+.sub { font-size: 13px; color: var(--k2); min-height: 18px; }
 .beats { display: flex; gap: 6px; margin-top: 6px; }
 .beats i { width: 12px; height: 12px; border: 1px solid var(--k); border-radius: 50%; transition: background 0.06s; }
 .beats i.on { background: var(--k); }
-.beats i.on.down { background: var(--m); border-color: var(--m); }
+.beats i.on.down { background: var(--o); border-color: var(--o); }
 .chroma { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 48px; margin-top: 10px; }
 .chroma div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.chroma b { width: 100%; background: rgba(22, 22, 22, 0.35); min-height: 2px; }
-.chroma b.root { background: var(--m); }
+.chroma b { width: 100%; background: rgba(22, 22, 22, 0.22); min-height: 2px; }
+.chroma b.root { background: var(--o); }
 .chroma span { font-size: 10.5px; color: var(--k); margin-top: 3px; font-weight: 500; }
 .reset { position: absolute; top: 12px; right: 0; }
 
 /* ---------- numbered sections ---------- */
 .sec { border-top: 1px solid var(--k); padding: 12px 0 14px; }
 .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.sec-head .num { font-size: 12px; font-weight: 500; color: var(--k2); width: 20px; }
-.sec-head h2 { flex: 1; margin: 0; font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1; text-transform: uppercase; color: var(--m); letter-spacing: 0.01em; }
+.sec-head .num { font-size: 12px; font-weight: 700; color: var(--o); width: 20px; }
+.sec-head h2 { flex: 1; margin: 0; font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1; text-transform: uppercase; color: var(--k); letter-spacing: 0.01em; }
 .sec-head select { font-size: 12px; }
-.hint { font-size: 12.5px; color: var(--k2); margin: 10px 0 0; }
+.hint { font-size: 13px; color: var(--k2); margin: 10px 0 0; }
 .row { display: flex; align-items: center; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .chips button { font-size: 12.5px; padding: 6px 11px; }
@@ -106,21 +109,22 @@ input[type='checkbox'] { accent-color: var(--k); width: 15px; height: 15px; marg
 
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper .lbl { width: 82px; font-size: 13px; }
-.stepper .val { flex: 1; text-align: center; font-family: var(--display); font-size: 30px; line-height: 1; color: var(--m); }
+.stepper .val { flex: 1; text-align: center; font-family: var(--display); font-size: 30px; line-height: 1; color: var(--k); }
 .stepper .val small { display: block; font: 500 11.5px/1.4 var(--text); color: var(--k); margin-top: 2px; }
-#semi.up, #semi.down { color: var(--k); }
+#semi.up, #semi.down { color: var(--o); }
 
 /* ---------- tuner ---------- */
 .tuner { display: flex; align-items: center; gap: 16px; }
-.tnote { font-family: var(--display); font-size: 64px; line-height: 0.95; color: var(--m); min-width: 84px; text-align: center; }
+.tnote { font-family: var(--display); font-size: 64px; line-height: 0.95; color: var(--o); min-width: 84px; text-align: center; }
 .tnote sub { font: 500 16px var(--text); color: var(--k); vertical-align: baseline; margin-left: 2px; }
 .tinfo { flex: 1; }
 .thz { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .needle { position: relative; height: 22px; margin: 6px 0 4px; border-bottom: 1px solid var(--k);
   background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--k) calc(50% - 0.5px), var(--k) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
-.needle b { position: absolute; left: 42%; right: 42%; top: 0; bottom: 0; background: rgba(200, 245, 208, 0.45); }
+.needle b { position: absolute; left: 42%; right: 42%; top: 0; bottom: 0; background: rgba(46, 160, 90, 0.18); }
 .needle i { position: absolute; top: 2px; bottom: 2px; width: 4px; margin-left: -2px; left: 50%; background: var(--k); border-radius: 2px; transition: left 0.12s; }
-.needle i.ok { background: var(--m); box-shadow: 0 0 0 1px var(--k); }
+.needle i.ok { background: #1f8a4c; }
+.tcents.ok { color: #1f8a4c; font-weight: 700; }
 .tcents { font-size: 12.5px; }
 
 /* ---------- stems ---------- */
@@ -130,7 +134,7 @@ input[type='checkbox'] { accent-color: var(--k); width: 15px; height: 15px; marg
 .stem .name small { display: block; color: var(--k2); font-weight: 400; font-size: 11.5px; }
 .stem button { padding: 5px 0; font-size: 12px; font-weight: 700; }
 .stem button.m.on { background: var(--k); color: var(--m); }
-.stem button.s.on { background: var(--m); color: var(--k); border-color: var(--k); }
+.stem button.s.on { background: var(--o); color: #fff; border-color: var(--o); }
 .stem output { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
 .stem.off .name { opacity: 0.45; }
 
@@ -155,7 +159,7 @@ input[type='checkbox'] { accent-color: var(--k); width: 15px; height: 15px; marg
 
 /* ---------- equalizer ---------- */
 .eqwrap { position: relative; height: 156px; }
-#spec { position: absolute; inset: 0 0 18px 0; width: 100%; height: 138px; opacity: 0.5; }
+#spec { position: absolute; inset: 0 0 18px 0; width: 100%; height: 138px; opacity: 0.35; }
 .eq { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, 1fr); }
 .band { display: flex; flex-direction: column; align-items: center; }
 .band input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 126px; margin: 0; background: transparent; }

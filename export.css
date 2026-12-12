@@ -1,7 +1,7 @@
 /* Instant export page: builds on popup.css */
 body { width: auto; max-width: 720px; margin: 0 auto; padding: 28px 24px 48px; min-height: 100vh; font-size: 15px; }
-.top .where { margin: 0; color: var(--k); font-weight: 500; }
-.title { font-family: var(--display); font-weight: 400; font-size: 88px; line-height: 0.95; text-transform: uppercase; color: var(--m); margin: 28px 0 10px; }
+.top .where { margin: 0; color: var(--k2); font-weight: 500; }
+.title { font-family: var(--display); font-weight: 400; font-size: 88px; line-height: 0.95; text-transform: uppercase; color: var(--o); margin: 28px 0 10px; }
 .lead { font-size: 16px; margin: 0 0 22px; max-width: 520px; }
 
 .drop {
@@ -11,7 +11,8 @@ body { width: auto; max-width: 720px; margin: 0 auto; padding: 28px 24px 48px; m
 }
 .drop b { font-size: 16px; }
 .drop small { color: var(--k2); font-size: 13px; }
-.drop:hover, .drop.over { background: rgba(200, 245, 208, 0.35); }
+.drop { background: #fff; }
+.drop:hover, .drop.over { background: #fff3ee; border-color: var(--o); }
 
 .mixSummary { color: var(--k2); font-size: 13px; margin: 4px 0 0 23px; }
 
@@ -23,7 +24,7 @@ body { width: auto; max-width: 720px; margin: 0 auto; padding: 28px 24px 48px; m
 .job .status { color: var(--k2); font-size: 13px; margin-top: 6px; }
 .job .status.err { color: var(--k); font-weight: 700; }
 .bar { height: 6px; background: rgba(22, 22, 22, 0.15); border-radius: 99px; overflow: hidden; margin-top: 8px; }
-.bar i { display: block; height: 100%; width: 0; background: var(--k); transition: width 0.15s; }
+.bar i { display: block; height: 100%; width: 0; background: var(--o); transition: width 0.15s; }
 .job .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .job .files button { font-size: 12.5px; padding: 6px 11px; }
 .job .files button small { opacity: 0.7; margin-left: 4px; }

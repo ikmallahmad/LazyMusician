@@ -591,6 +591,7 @@ function renderTuner(t) {
     const n = $('#tNeedle');
     n.style.left = 50 + Math.max(-50, Math.min(50, off)) + '%';
     n.classList.toggle('ok', Math.abs(off) <= 5);
+    $('#tCents').classList.toggle('ok', Math.abs(off) <= 5);
     $('#tCents').textContent = Math.abs(off) <= 5 ? 'In tune' : off > 0 ? `${off} cents sharp` : `${-off} cents flat`;
   } else if (tunerHold > 0 && --tunerHold === 0) {
     $('#tNote').textContent = '—'; $('#tOct').textContent = ''; $('#tHz').textContent = '— Hz';
@@ -622,8 +623,8 @@ function drawSpectrum(bands) {
   if (!bands) return;
   const w = c.width / bands.length;
   const grad = x.createLinearGradient(0, c.height, 0, 0);
-  grad.addColorStop(0, 'rgba(22,22,22,0.55)');
-  grad.addColorStop(1, 'rgba(200,245,208,0.9)');
+  grad.addColorStop(0, 'rgba(255,60,0,0.25)');
+  grad.addColorStop(1, 'rgba(255,60,0,0.9)');
   x.fillStyle = grad;
   bands.forEach((v, i) => {
     const h = (v / 255) * c.height;
