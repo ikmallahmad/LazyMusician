@@ -56,6 +56,20 @@
 
     <section class="card">
       <div class="row head">
+        <h2>Record &amp; Export</h2>
+        <button class="rec" id="recBtn">● Record</button>
+      </div>
+      <div class="chips left" id="recPick"></div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="recRestart" /> Restart song &amp; stop at the end</label>
+      </div>
+      <div class="recLive" id="recLive" hidden></div>
+      <div id="takes"></div>
+      <p class="hint">Records in real time while the song plays, then saves WAV files. <b>Master</b> is exactly what you hear (your stems, EQ, pitch and speed, without the metronome). <b>Stems</b> are saved raw at full volume. Takes are kept until you close the browser.</p>
+    </section>
+
+    <section class="card">
+      <div class="row head">
         <h2>Metronome</h2>
         <label class="switch"><input type="checkbox" id="metroOn" /><span></span></label>
       </div>

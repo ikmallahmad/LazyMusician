@@ -67,6 +67,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     case 'status':
       sendResponse(getStatus());
       break;
+    case 'recStart':
+      sendResponse(recStart(msg.which));
+      break;
+    case 'recStop':
+      recStop();
+      sendResponse({ ok: true });
+      break;
+    case 'deleteTake': {
+      const i = takes.findIndex((t) => t.id === msg.id);
+      if (i >= 0) {
+        takes[i].files.forEach((f) => URL.revokeObjectURL(f.url));
+        takes.splice(i, 1);
+      }
+      sendResponse({ ok: true });
+      break;
+    }
   }
 });
 
@@ -91,6 +107,7 @@ async function start(streamId, s, tab) {
 }
 
 function stop() {
+  if (rec) finishRec(); // tab closed mid-recording: keep what was captured
   timers.forEach(clearInterval);
   timers = [];
   if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -131,9 +148,10 @@ function build() {
 
   g.onset = new AudioWorkletNode(ctx, 'onset', { numberOfInputs: 1, numberOfOutputs: 1 });
   g.onset.port.onmessage = (e) => onOnset(e.data);
-  const sink = ctx.createGain();
-  sink.gain.value = 0;
-  src.connect(g.onset).connect(sink).connect(ctx.destination);
+  g.sink = ctx.createGain(); // silent output that keeps analysis/record nodes running
+  g.sink.gain.value = 0;
+  g.sink.connect(ctx.destination);
+  src.connect(g.onset).connect(g.sink);
 
   // --- Band split (Linkwitz-Riley style 24 dB/oct crossovers) ---
   const low = chain(filt('lowpass', X_LOW), filt('lowpass', X_LOW));
@@ -166,6 +184,21 @@ function build() {
   outL.connect(merge, 0, 0);
   outR.connect(merge, 0, 1);
 
+  // Raw stereo stem taps for export (before your stem volumes, EQ and pitch).
+  const rawM = mono(), rawS = mono(), rawSinv = mono(-1);
+  hL.connect(rawM); hR.connect(rawM);
+  hL.connect(rawS); nR.connect(rawS); rawS.connect(rawSinv);
+  const vocStereo = ctx.createChannelMerger(2);
+  rawM.connect(vocStereo, 0, 0); rawM.connect(vocStereo, 0, 1);
+  const instStereo = ctx.createChannelMerger(2);
+  rawS.connect(instStereo, 0, 0); rawSinv.connect(instStereo, 0, 1);
+  g.taps = {
+    bass: low[low.length - 1],
+    high: high[high.length - 1],
+    vocals: vocStereo,
+    inst: instStereo,
+  };
+
   const stems = ctx.createGain();
   g.bass.connect(stems);
   merge.connect(stems);
@@ -189,6 +222,7 @@ function build() {
   g.master = ctx.createGain();
   g.pitch.connect(g.master);
   g.master.connect(ctx.destination);
+  g.taps.master = g.master;
 
   g.outAn = ctx.createAnalyser();
   g.outAn.fftSize = 4096;
@@ -312,6 +346,95 @@ function resetAnalysis() {
   keyRes = null;
 }
 
+// ---------------- Record & export ----------------
+// Records in real time (the tab only plays at normal speed), then builds one WAV per track.
+const REC_LABELS = { master: 'Master', vocals: 'Vocals', inst: 'Guitar-Keys', bass: 'Bass', high: 'Cymbals-Air' };
+const MAX_REC_MS = 20 * 60 * 1000;
+let rec = null;
+let takes = [];
+let takeId = 0;
+
+function recStart(which) {
+  if (!ctx) return { ok: false, error: 'Press Start first.' };
+  if (rec) return { ok: false, error: 'Already recording.' };
+  which = (which || []).filter((k) => g.taps[k]);
+  if (!which.length) return { ok: false, error: 'Pick at least one track to record.' };
+  const at = ctx.currentTime + 0.05;
+  rec = { name: (tabInfo && tabInfo.title) || 'Recording', started: Date.now(), sr: ctx.sampleRate, tracks: {} };
+  for (const k of which) {
+    const node = new AudioWorkletNode(ctx, 'recorder', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      channelCount: 2,
+      channelCountMode: 'explicit',
+      channelInterpretation: 'speakers',
+    });
+    const t = { node, chunks: [], bytes: 0, done: false };
+    node.port.onmessage = (e) => {
+      if (e.data && e.data.done) { t.done = true; maybeFinishRec(); }
+      else { t.chunks.push(e.data); t.bytes += e.data.byteLength; }
+    };
+    g.taps[k].connect(node);
+    node.connect(g.sink);
+    node.port.postMessage({ cmd: 'start', at });
+    rec.tracks[k] = t;
+  }
+  rec.limit = setTimeout(recStop, MAX_REC_MS);
+  return { ok: true };
+}
+
+function recStop() {
+  if (!rec || rec.stopping || !ctx) return;
+  rec.stopping = true;
+  clearTimeout(rec.limit);
+  const at = ctx.currentTime;
+  for (const t of Object.values(rec.tracks)) t.node.port.postMessage({ cmd: 'stop', at });
+  rec.fallback = setTimeout(finishRec, 2000);
+}
+
+function maybeFinishRec() {
+  if (rec && Object.values(rec.tracks).every((t) => t.done)) finishRec();
+}
+
+function finishRec() {
+  if (!rec) return;
+  const r = rec;
+  rec = null;
+  clearTimeout(r.limit);
+  clearTimeout(r.fallback);
+  const files = [];
+  let seconds = 0;
+  for (const [k, t] of Object.entries(r.tracks)) {
+    try { t.node.disconnect(); } catch {}
+    t.node.port.onmessage = null;
+    if (!t.bytes) continue;
+    const blob = wavBlob(t.chunks, r.sr, 2);
+    seconds = Math.max(seconds, t.bytes / (4 * r.sr));
+    files.push({ key: k, label: REC_LABELS[k], url: URL.createObjectURL(blob), bytes: blob.size });
+  }
+  if (files.length) takes.unshift({ id: ++takeId, name: r.name, seconds, date: Date.now(), files });
+}
+
+function wavBlob(chunks, sampleRate, channels) {
+  const dataLen = chunks.reduce((n, c) => n + c.byteLength, 0);
+  const h = new DataView(new ArrayBuffer(44));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); h.setUint32(4, 36 + dataLen, true); str(8, 'WAVE');
+  str(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, channels, true);
+  h.setUint32(24, sampleRate, true); h.setUint32(28, sampleRate * channels * 2, true);
+  h.setUint16(32, channels * 2, true); h.setUint16(34, 16, true);
+  str(36, 'data'); h.setUint32(40, dataLen, true);
+  return new Blob([h.buffer, ...chunks], { type: 'audio/wav' });
+}
+
+function recStatus() {
+  return {
+    rec: rec && { seconds: (Date.now() - rec.started) / 1000, tracks: Object.keys(rec.tracks), stopping: !!rec.stopping },
+    takes: takes.map((t) => ({ id: t.id, name: t.name, seconds: t.seconds, date: t.date, files: t.files.map(({ key, label, url, bytes }) => ({ key, label, url, bytes })) })),
+  };
+}
+
 // ---------------- Status for the popup ----------------
 let specBuf = null;
 function spectrumBands(n = 48) {
@@ -333,7 +456,7 @@ function spectrumBands(n = 48) {
 }
 
 function getStatus() {
-  if (!ctx) return { active: false };
+  if (!ctx) return { active: false, ...recStatus() };
   const max = Math.max(...chromaAcc) || 1;
   const now = ctx.currentTime;
   const hasGrid = settings.metro.on || tempo.bpm > 0;
@@ -348,5 +471,6 @@ function getStatus() {
     alt: keyRes && { name: keyRes.alt.name, camelot: keyRes.alt.camelot },
     chroma: Array.from(chromaAcc, (x) => x / max),
     spectrum: spectrumBands(),
+    ...recStatus(),
   };
 }

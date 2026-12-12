@@ -96,6 +96,20 @@ input[type=range] { accent-color: var(--acc); width: 100%; }
 #semi.up { color: var(--acc2); }
 #semi.down { color: #f5c542; }
 
+/* record */
+.rec { background: transparent; color: var(--warn); border-color: var(--warn); font-weight: 700; }
+.rec.on { background: var(--warn); color: #fff; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .65; } }
+.recLive { margin-top: 8px; color: var(--warn); font-weight: 600; font-variant-numeric: tabular-nums; }
+.take { border-top: 1px solid var(--line); padding: 7px 0 2px; margin-top: 8px; }
+.take .t { display: flex; align-items: center; gap: 6px; }
+.take .t b { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.take .t small { color: var(--dim); }
+.take .files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.take .files button { font-size: 11px; padding: 3px 8px; }
+.take .files button small { color: var(--dim); margin-left: 3px; }
+.take .files button.all { background: var(--acc); border-color: var(--acc); }
+
 /* eq */
 .eqwrap { position: relative; height: 150px; }
 #spec { position: absolute; inset: 0 0 18px 0; width: 100%; height: 132px; opacity: .55; }
