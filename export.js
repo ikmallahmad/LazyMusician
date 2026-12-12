@@ -28,7 +28,7 @@ const DEFAULTS = {
   eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   pitch: { semi: 0, cents: 0 },
   speed: 1,
-  rec: { master: true, vocals: false, drums: false, bass: false, inst: false, autosave: true },
+  rec: { master: true, vocals: false, drums: false, bass: false, inst: false },
   exp: { useMix: true, stemsFx: false },
 };
 const FLAT = { ...DEFAULTS, eqOn: false };

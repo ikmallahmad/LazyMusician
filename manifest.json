@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "LazyMusician â€“ Stems, Tuner, Key & BPM",
   "short_name": "LazyMusician",
-  "version": "0.6.1",
-  "description": "Live stem separation (vocals / drums / bass / other), tuner, key & BPM, pitch & speed, EQ, metronome and instant export for any tab playing audio. Opens as a side panel.",
+  "version": "0.7.0",
+  "description": "Practice with any song: fast frequency-based stem split (not AI) for vocals / drums / bass / other, tuner, key & BPM, pitch & speed, EQ, metronome and export. Opens as a side panel.",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",

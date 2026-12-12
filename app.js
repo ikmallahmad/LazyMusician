@@ -44,7 +44,7 @@ const DEFAULTS = {
   metro: { on: false, auto: true, bpm: 120, mult: 1, vol: 0.6, beats: 4 },
   pitch: { semi: 0, cents: 0 },
   speed: 1,
-  rec: { master: true, vocals: false, drums: false, bass: false, inst: false, restart: true, autosave: true },
+  rec: { master: true, vocals: false, drums: false, bass: false, inst: false, restart: true },
 };
 const REC_TRACKS = [
   { k: 'master', name: 'Master' },
@@ -62,7 +62,7 @@ let engineUp = false;
 let lastStatus = null;
 
 // Must match ENGINE_BUILD in offscreen.js.
-const ENGINE_BUILD = 5;
+const ENGINE_BUILD = 6;
 
 // ---------------- messaging ----------------
 async function send(msg) {
@@ -386,7 +386,6 @@ function buildRecord() {
   };
   pick.appendChild(allStems);
   $('#recRestart').onchange = (e) => { S.rec.restart = e.target.checked; commit(); };
-  $('#recAutosave').onchange = (e) => { S.rec.autosave = e.target.checked; commit(); };
 
   $('#recBtn').onclick = async () => {
     showError('');
@@ -411,7 +410,6 @@ function buildRecord() {
 function renderRecordPick() {
   document.querySelectorAll('#recPick button[data-k]').forEach((b) => b.classList.toggle('on', !!S.rec[b.dataset.k]));
   $('#recRestart').checked = S.rec.restart;
-  $('#recAutosave').checked = S.rec.autosave !== false;
 }
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -457,6 +455,13 @@ function renderRecord(st) {
     del.title = 'Delete this take';
     del.onclick = () => send({ type: 'deleteTake', id: take.id });
     head.append(title, len, del);
+    d.append(head, takeFileButtons(take));
+    wrap.appendChild(d);
+  }
+}
+
+// ZIP + one button per track for a recorded take
+function takeFileButtons(take) {
     const files = document.createElement('div');
     files.className = 'files';
     if (take.files.length > 1) {
@@ -484,9 +489,7 @@ function renderRecord(st) {
       b.onclick = () => download(take, f);
       files.appendChild(b);
     }
-    d.append(head, files);
-    wrap.appendChild(d);
-  }
+    return files;
 }
 
 // ---------------- UI render ----------------
@@ -795,7 +798,7 @@ function buildDash() {
   // One click: restart the song, capture it to the end, save master + all stems automatically.
   $('#dProcess').onclick = () => {
     if (!(lastStatus && lastStatus.rec)) {
-      S.rec = { ...S.rec, master: true, vocals: true, drums: true, bass: true, inst: true, restart: true, autosave: true };
+      S.rec = { ...S.rec, master: true, vocals: true, drums: true, bass: true, inst: true, restart: true };
       commit();
     }
     $('#recBtn').click();
@@ -826,7 +829,7 @@ function renderDashLive(st) {
   $('#dChord').textContent = $('#tChord').textContent;
   const r = st && st.rec, btn = $('#dProcess'), bar = $('#dBar'), info = $('#dRecInfo');
   btn.classList.toggle('on', !!r);
-  btn.firstChild.textContent = r ? (r.stopping ? 'Saving files…' : 'Stop and save now') : 'Process this song';
+  btn.firstChild.textContent = r ? (r.stopping ? 'Finishing…' : 'Stop now') : 'Process this song';
   bar.hidden = !r;
   if (r) {
     const pct = songDuration ? Math.min(100, (100 * r.seconds) / songDuration) : 0;
@@ -838,10 +841,17 @@ function renderDashLive(st) {
     wasProcessing = true;
   } else if (wasProcessing && st && st.takes && st.takes.length) {
     wasProcessing = false;
-    const t = st.takes[st.takes.length - 1];
-    info.textContent = S.rec.autosave !== false
-      ? `Saved ${t.files.length} files of “${safeName(t.name)}” to Downloads/LazyMusician.`
-      : `Done. Download the files on the Export page.`;
+    info.textContent = '';
   }
+  // the newest take's files, ready to download (nothing is downloaded automatically)
+  const t = st && st.takes && st.takes[0], box = $('#dFiles');
+  if (!t) { box.innerHTML = ''; box.dataset.id = ''; return; }
+  if (box.dataset.id === String(t.id)) return;
+  box.dataset.id = t.id;
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'ready';
+  head.textContent = `Ready: ${safeName(t.name)} (${fmtTime(t.seconds)}). Choose what to download:`;
+  box.append(head, takeFileButtons(t));
 }
 let wasProcessing = false;
