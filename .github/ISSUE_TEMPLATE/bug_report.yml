@@ -1,0 +1,44 @@
+name: Report a bug
+description: Something is broken, or sounds wrong.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve LazyMusician! Please don't include personal information: issues are public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "I pressed Process this song on YouTube, and after the song ended no files were listed."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options: [Dashboard, Stems, Tuner, Key / BPM, Pitch & Speed, Metronome, Equalizer, Instant export (song file), Record / Process this song, Other]
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: Website
+      description: Where was the song playing? (for example YouTube, SoundCloud, a file)
+  - type: input
+    id: version
+    attributes:
+      label: LazyMusician version
+      description: Shown on the Support page.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "Chrome 143, Edge 143, Brave 1.85…"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots or an error message help a lot.

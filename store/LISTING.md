@@ -54,3 +54,8 @@ Note: stems are separated by signal processing, not by an AI model. It is a fast
 **Data usage:** No user data is collected or transmitted. Tick nothing in the data-collection list, then confirm the three certifications.
 
 **Privacy policy URL:** https://github.com/ikmallahmad/LazyMusician/blob/main/PRIVACY.md
+
+## Links
+- Homepage: https://github.com/ikmallahmad/LazyMusician
+- Support URL: https://github.com/ikmallahmad/LazyMusician/issues
+- Privacy policy: https://github.com/ikmallahmad/LazyMusician/blob/main/PRIVACY.md

@@ -69,14 +69,18 @@ The masks add up to 1, so Vocals + Drums + Bass + Other equals the original song
 ## Ideas for next steps
 A–B loop, a chord display, a higher-quality phase-vocoder pitch shifter, and AI stems. Contributions are welcome — open an issue or a pull request.
 
-## Publishing to the Chrome Web Store
-Everything for the listing is in [`store/`](store): screenshots, promo tiles, the listing text with permission justifications ([LISTING.md](store/LISTING.md)), and the privacy policy ([PRIVACY.md](PRIVACY.md)).
+## Publishing (Chrome, Edge, Brave, Opera…)
+See **[PUBLISHING.md](PUBLISHING.md)** for step-by-step instructions for the Chrome Web Store (also used by Brave, Vivaldi and Arc), Microsoft Edge Add-ons and Opera add-ons. The listing text is in [store/LISTING.md](store/LISTING.md) and the privacy policy is [PRIVACY.md](PRIVACY.md).
 
-Build the upload zip (it contains only the extension files):
+Build the upload zip:
 ```powershell
 powershell -ExecutionPolicy Bypass -File store\package.ps1
 ```
-This creates `dist/LazyMusician-<version>.zip`.
+
+## Feedback & support
+Found a bug or have an idea? [Report a bug](https://github.com/ikmallahmad/LazyMusician/issues/new?template=bug_report.yml) · [Request a feature](https://github.com/ikmallahmad/LazyMusician/issues/new?template=feature_request.yml). You can also open the **Support** page inside the extension.
 
 ## License
 [MIT](LICENSE)
+
+Made by [ikmallahmad](https://github.com/ikmallahmad).

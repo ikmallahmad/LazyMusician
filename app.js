@@ -57,6 +57,7 @@ const SPEED_CHIPS = [0.5, 0.75, 0.9, 1, 1.25, 1.5];
 
 let S;            // settings
 let tab;          // active tab
+let WINDOW_MODE = false; // true when opened in its own window (browsers without a side panel)
 let live = false; // engine capturing *this* tab
 let engineUp = false;
 let lastStatus = null;
@@ -663,7 +664,14 @@ function drawSpectrum(bands) {
 
 // ---------------- init ----------------
 (async function init() {
-  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const qs = new URLSearchParams(location.search);
+  WINDOW_MODE = qs.has('win');
+  if (WINDOW_MODE) {
+    document.documentElement.classList.add('win');
+    tab = await chrome.tabs.get(+qs.get('tab')).catch(() => null);
+  } else {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  }
   const stored = (await chrome.storage.local.get('settings')).settings || {};
   S = structuredClone(DEFAULTS);
   for (const k of Object.keys(stored)) {
@@ -678,6 +686,7 @@ function drawSpectrum(bands) {
   buildRecord();
   buildDash();
   buildRouter();
+  buildSupport();
   $('#isolation').oninput = (e) => { S.isolation = +e.target.value; commit(); };
   $('#master').oninput = (e) => { S.master = +e.target.value; commit(); };
   $('#power').onclick = toggle;
@@ -698,6 +707,8 @@ function drawSpectrum(bands) {
   }
   engineUp = await offscreenExists();
   followActiveTab();
+  // Opened from the toolbar icon in its own window: start on that tab right away.
+  if (WINDOW_MODE && tab && tab.audible && !live) startCapture();
   const poll = async () => {
     if (engineUp) renderStatus(await send({ type: 'status' }));
     setTimeout(poll, 50);
@@ -705,26 +716,50 @@ function drawSpectrum(bands) {
   poll();
 })();
 
+// ---------------- Support ----------------
+function buildSupport() {
+  const v = chrome.runtime.getManifest().version;
+  $('#ver').textContent = 'v' + v;
+  // Pre-fill the bug form with the version and browser (no personal data).
+  const ua = navigator.userAgentData;
+  const browser = ua && ua.brands ? ua.brands.filter((b) => !/Not.?A.?Brand|Chromium/i.test(b.brand)).map((b) => b.brand + ' ' + b.version).join(', ') || 'Chromium' : '';
+  const bug = document.querySelector('[data-bug]');
+  bug.href += '&version=' + encodeURIComponent(v) + (browser ? '&browser=' + encodeURIComponent(browser) : '');
+  // Open links in a normal tab (the side panel cannot navigate away).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-ext]');
+    if (!a) return;
+    e.preventDefault();
+    chrome.tabs.create({ url: a.href });
+  });
+}
+
 // ---------------- Side panel: follow the tab you are looking at ----------------
+
 function followActiveTab() {
-  const refresh = async () => {
-    const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const refresh = async (invokedId) => {
+    // In its own window the app follows the tab whose toolbar icon was clicked, not its own window.
+    const t = WINDOW_MODE
+      ? await chrome.tabs.get(typeof invokedId === 'number' ? invokedId : tab && tab.id).catch(() => null)
+      : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
     if (!t || (tab && t.id === tab.id && t.title === tab.title)) return;
     tab = t;
     renderWhere(lastStatus && lastStatus.active ? lastStatus : null);
   };
-  chrome.tabs.onActivated.addListener(refresh);
+  if (!WINDOW_MODE) {
+    chrome.tabs.onActivated.addListener(() => refresh());
+    chrome.windows.onFocusChanged.addListener(() => refresh());
+  }
   chrome.tabs.onUpdated.addListener((id, info) => { if (tab && id === tab.id && info.title) refresh(); });
-  chrome.windows.onFocusChanged.addListener(refresh);
   // The toolbar icon was clicked on a tab: Chrome now allows capturing it, so start right away.
   chrome.runtime.onMessage.addListener((m) => {
     if (m.target !== 'panel' || m.type !== 'invoked') return;
-    refresh().then(() => { if (tab && tab.id === m.tabId && !live && tab.audible) startCapture(); });
+    refresh(m.tabId).then(() => { if (tab && tab.id === m.tabId && !live && tab.audible) startCapture(); });
   });
 }
 
 // ---------------- Navigation ----------------
-const PAGE_TITLES = { dashboard: 'Dashboard', stems: 'Stems', tuner: 'Tuner', pitch: 'Pitch & Speed', metronome: 'Metronome', eq: 'Equalizer', export: 'Export' };
+const PAGE_TITLES = { dashboard: 'Dashboard', stems: 'Stems', tuner: 'Tuner', pitch: 'Pitch & Speed', metronome: 'Metronome', eq: 'Equalizer', export: 'Export', support: 'Support' };
 function go(page, sub) {
   if (!PAGE_TITLES[page]) page = 'dashboard';
   document.querySelectorAll('.page').forEach((p) => (p.hidden = p.dataset.page !== page));

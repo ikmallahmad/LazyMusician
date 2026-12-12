@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LazyMusician – Stems, Tuner, Key & BPM",
   "short_name": "LazyMusician",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Practice with any song: fast frequency-based stem split (not AI) for vocals / drums / bass / other, tuner, key & BPM, pitch & speed, EQ, metronome and export. Opens as a side panel.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -33,5 +33,6 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "homepage_url": "https://github.com/ikmallahmad/LazyMusician"
 }

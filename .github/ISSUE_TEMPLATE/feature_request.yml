@@ -1,0 +1,22 @@
+name: Request a feature
+description: An idea that would make practising easier.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should LazyMusician do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would you use it?
+      description: For example, "When I learn a solo I want to loop the hard part".
+  - type: dropdown
+    id: instrument
+    attributes:
+      label: What do you play?
+      options: [Guitar, Bass, Drums, Keys / piano, Vocals, Producer / DJ, Other]
