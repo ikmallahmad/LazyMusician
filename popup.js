@@ -38,7 +38,7 @@ const DEFAULTS = {
   metro: { on: false, auto: true, bpm: 120, mult: 1, vol: 0.6, beats: 4 },
   pitch: { semi: 0, cents: 0 },
   speed: 1,
-  rec: { master: true, vocals: false, inst: false, bass: false, high: false, restart: true },
+  rec: { master: true, vocals: false, inst: false, bass: false, high: false, restart: true, autosave: true },
 };
 const REC_TRACKS = [
   { k: 'master', name: 'Master' },
@@ -90,6 +90,12 @@ async function toggle() {
     renderWhere(null);
     return;
   }
+  await startCapture();
+}
+
+// Starts capturing the current tab. Returns true when live.
+async function startCapture() {
+  showError('');
   try {
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
     await ensureOffscreen();
@@ -109,6 +115,7 @@ async function toggle() {
     );
   }
   renderWhere(live ? { tab: { id: tab.id, title: tab.title } } : null);
+  return live;
 }
 
 function showError(m) { const el = $('#error'); el.hidden = !m; el.textContent = m; }
@@ -344,13 +351,15 @@ function buildRecord() {
   };
   pick.appendChild(allStems);
   $('#recRestart').onchange = (e) => { S.rec.restart = e.target.checked; commit(); };
+  $('#recAutosave').onchange = (e) => { S.rec.autosave = e.target.checked; commit(); };
 
   $('#recBtn').onclick = async () => {
     showError('');
     if (lastStatus && lastStatus.rec) { send({ type: 'recStop' }); return; }
-    if (!live) { showError('Press Start on this tab first, then Record.'); return; }
     const which = REC_TRACKS.map((t) => t.k).filter((k) => S.rec[k]);
     if (!which.length) { showError('Pick at least one track to record.'); return; }
+    if (!live && !(await startCapture())) return; // Record starts capturing this tab by itself
+    send({ type: 'set', settings: S }); // engine needs the latest auto-save choice
     await runInPage('prep', S.rec.restart, String(Date.now()));
     const r = await send({ type: 'recStart', which });
     if (!r || !r.ok) { showError((r && r.error) || 'Could not start recording.'); return; }
@@ -361,15 +370,18 @@ function buildRecord() {
 function renderRecordPick() {
   document.querySelectorAll('#recPick button[data-k]').forEach((b) => b.classList.toggle('on', !!S.rec[b.dataset.k]));
   $('#recRestart').checked = S.rec.restart;
+  $('#recAutosave').checked = S.rec.autosave !== false;
 }
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB');
 const safeName = (s) =>
-  (s || 'Recording').replace(/ - YouTube$/, '').replace(/[\\/:*?"<>|~]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Recording';
+  (s || 'Recording').replace(/ - YouTube$/, '').replace(/[\\/:*?"<>|~]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'Recording';
 
 function download(take, file) {
-  chrome.downloads.download({ url: file.url, filename: `StemTab/${safeName(take.name)} - ${file.label}.wav` });
+  chrome.downloads
+    .download({ url: file.url, filename: `LazyMusician/${safeName(take.name)} - ${file.label}.wav` })
+    .catch((e) => showError('Download failed: ' + (e.message || e)));
 }
 
 let takesSig = '';
