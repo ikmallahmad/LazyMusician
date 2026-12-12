@@ -345,7 +345,7 @@ function pageRecordHelper(phase, restart, token) {
     return true;
   }
   const media = all.find((m) => !m.paused) || all[0];
-  if (!media) return false;
+  if (!media) return -1;
   window.__stemtabRecToken = token;
   window.__stemtabRecMedia = restart ? media : null;
   media.addEventListener('ended', () => {
@@ -355,14 +355,16 @@ function pageRecordHelper(phase, restart, token) {
     media.pause();
     media.currentTime = 0;
   }
-  return true;
+  return isFinite(media.duration) ? media.duration : 0; // song length, for the progress bar
 }
 
 async function runInPage(...args) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageRecordHelper, args });
-  } catch { /* page without a scriptable player: user records manually */ }
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageRecordHelper, args });
+    return r && r.result;
+  } catch { return -1; /* page without a scriptable player: user records manually */ }
 }
+let songDuration = 0; // seconds of audio the current take should last (0 = unknown)
 
 function buildRecord() {
   const pick = $('#recPick');
@@ -394,7 +396,8 @@ function buildRecord() {
     if (live && !(await ensureFreshEngine())) live = false; // outdated engine: restart it
     if (!live && !(await startCapture())) return; // Record starts capturing this tab by itself
     send({ type: 'set', settings: S }); // engine needs the latest auto-save choice
-    await runInPage('prep', S.rec.restart, String(Date.now()));
+    const dur = await runInPage('prep', S.rec.restart, String(Date.now()));
+    songDuration = S.rec.restart && dur > 0 ? dur / (S.speed || 1) : 0;
     const r = await sendChecked({ type: 'recStart', which });
     if (!r.ok) {
       if (S.rec.restart) runInPage('play'); // don't leave the song paused
@@ -778,7 +781,14 @@ function buildDash() {
   $('#dSemiDown').onclick = () => $('#semiDown').click();
   $('#dSemiUp').onclick = () => $('#semiUp').click();
   $('#dMetro').onchange = (e) => { S.metro.on = e.target.checked; commit(); };
-  $('#dRec').onclick = () => $('#recBtn').click();
+  // One click: restart the song, capture it to the end, save master + all stems automatically.
+  $('#dProcess').onclick = () => {
+    if (!(lastStatus && lastStatus.rec)) {
+      S.rec = { ...S.rec, master: true, vocals: true, drums: true, bass: true, inst: true, restart: true, autosave: true };
+      commit();
+    }
+    $('#recBtn').click();
+  };
 }
 
 function renderDash() {
@@ -803,8 +813,24 @@ function renderDashLive(st) {
   $('#dCents').textContent = $('#tCents').textContent;
   $('#dCents').classList.toggle('ok', $('#tCents').classList.contains('ok'));
   $('#dChord').textContent = $('#tChord').textContent;
-  const r = st && st.rec;
-  $('#dRec').textContent = r ? '■ Stop recording' : '● Record this tab';
-  $('#dRec').classList.toggle('on', !!r);
-  $('#dRecInfo').textContent = r ? $('#recLive').textContent : '';
+  const r = st && st.rec, btn = $('#dProcess'), bar = $('#dBar'), info = $('#dRecInfo');
+  btn.classList.toggle('on', !!r);
+  btn.firstChild.textContent = r ? (r.stopping ? 'Saving files…' : 'Stop and save now') : 'Process this song';
+  bar.hidden = !r;
+  if (r) {
+    const pct = songDuration ? Math.min(100, (100 * r.seconds) / songDuration) : 0;
+    bar.firstElementChild.style.width = (songDuration ? pct : 100) + '%';
+    bar.classList.toggle('busy', !songDuration);
+    info.textContent = songDuration
+      ? `Processing ${fmtTime(r.seconds)} / ${fmtTime(songDuration)} · ${r.tracks.length} tracks · keep the tab playing`
+      : `Processing ${fmtTime(r.seconds)} · ${r.tracks.length} tracks · press Stop when the song ends`;
+    wasProcessing = true;
+  } else if (wasProcessing && st && st.takes && st.takes.length) {
+    wasProcessing = false;
+    const t = st.takes[st.takes.length - 1];
+    info.textContent = S.rec.autosave !== false
+      ? `Saved ${t.files.length} files of “${safeName(t.name)}” to Downloads/LazyMusician.`
+      : `Done. Download the files on the Export page.`;
+  }
 }
+let wasProcessing = false;

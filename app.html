@@ -13,7 +13,7 @@
     <div class="shell">
       <!-- ============ Navigation rail ============ -->
       <nav class="rail" id="nav">
-        <div class="logo" title="LazyMusician">LM</div>
+        <div class="logo" title="LazyMusician"><img src="icons/icon48.png" alt="" /></div>
         <button data-page="dashboard" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Dashboard</span></button>
         <button data-page="stems"><svg viewBox="0 0 24 24"><path d="M6 3v18M12 3v18M18 3v18"/><rect x="3.5" y="13" width="5" height="3.5" rx="1"/><rect x="9.5" y="6" width="5" height="3.5" rx="1"/><rect x="15.5" y="10" width="5" height="3.5" rx="1"/></svg><span>Stems</span></button>
         <button data-page="tuner"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-6"/><circle cx="12" cy="16" r="1.6"/><path d="M4 20h16"/></svg><span>Tuner</span></button>
@@ -70,11 +70,9 @@
             </div>
 
             <div class="card wide">
-              <div class="card-head"><h3>Export</h3></div>
-              <div class="row">
-                <button class="pill solid" data-go="export" data-tab="instant">Instant export a file</button>
-                <button class="pill rec" id="dRec">● Record this tab</button>
-              </div>
+              <div class="card-head"><h3>Export</h3><span class="go" data-go="export" data-tab="instant">Have the file? Instant export →</span></div>
+              <button class="big-btn" id="dProcess">Process this song<small>Plays it from the start and saves Master, Vocals, Drums, Bass and Other to Downloads/LazyMusician when it ends.</small></button>
+              <div class="pbar" id="dBar" hidden><i></i></div>
               <div class="sub" id="dRecInfo"></div>
             </div>
           </div>

@@ -258,7 +258,7 @@ details.how p { color: var(--k2); margin: 8px 0 0; }
 @media (min-width: 620px) {
   .rail { width: 176px; padding: 16px 10px; }
   .rail .logo { text-align: left; padding-left: 10px; font-size: 26px; }
-  .rail .logo::after { content: 'LAZYMUSICIAN'; display: block; font: 700 10px/1.4 var(--text); letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.55); }
+  .rail .logo::after { content: 'LAZYMUSICIAN'; display: block; font: 700 12px/1.4 var(--text); letter-spacing: 0.1em; }
   .rail button { flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 13.5px; text-align: left; }
   .main { padding: 18px 26px 40px; }
   .grid { grid-template-columns: 1fr 1fr; }
@@ -272,3 +272,18 @@ details.how p { color: var(--k2); margin: 8px 0 0; }
 .stem .name small { display: inline; margin-left: 6px; }
 .stem .m { grid-area: m; } .stem .s { grid-area: s; }
 .stem input { grid-area: range; } .stem output { grid-area: out; }
+
+.rail .logo img { width: 40px; height: 40px; display: block; margin: 0 auto; }
+@media (min-width: 620px) { .rail .logo { display: flex; align-items: center; gap: 4px; } .rail .logo img { margin: 0 0 0 -6px; } .rail .logo::after { margin-left: 2px; color: #fff; font-size: 12px; } }
+
+/* "Process this song" progress */
+#dProcess { margin-top: 2px; }
+#dProcess.on { background: var(--o); color: #fff; }
+#dProcess.on small { color: rgba(255, 255, 255, 0.85); }
+.pbar { height: 6px; background: rgba(22, 22, 22, 0.1); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+.pbar i { display: block; height: 100%; width: 0; background: var(--o); transition: width 0.3s; }
+.pbar.busy i { opacity: 0.5; animation: pulse 1.2s infinite; }
+
+/* keep top bar, status and pages on one column width on big screens */
+.main > * { max-width: 980px; }
+.page { max-width: 980px !important; }
