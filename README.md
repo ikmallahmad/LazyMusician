@@ -1,0 +1,43 @@
+# StemTab
+
+A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify Web, SoundCloud, and so on). It gives you:
+
+- **Stems**: volume, mute and solo for Vocals, Guitar/Keys, Bass & Kick, and Cymbals & Air. Presets include Karaoke, No bass, Vocals only and Bass only.
+- **Transpose** ±12 semitones, plus fine tune ±50 cents, without changing the speed. It shows the new key (for example `Am → Bm`).
+- **Speed** from 0.25× to 2× without changing the pitch, with quick buttons for 0.5×, 0.75×, 0.9×, 1×, 1.25× and 1.5×.
+- **10-band EQ** with presets and a live spectrum.
+- **Key detection** (for example `Am · 8A`), with a second-best guess and a chroma display.
+- **BPM detection** with beat lights.
+- **Metronome** that can follow the song's detected beat, or run manually with tap tempo, ½ / ×2, accented downbeats and its own volume.
+
+## Install (developer mode)
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and choose this `stemtab` folder.
+4. Pin the extension, play a song, click the icon and press **Start**.
+
+## How it works
+| File | Role |
+|---|---|
+| `popup.*` | Control panel. Settings are saved in `chrome.storage`. |
+| `offscreen.js` | Audio engine. It captures the tab with `tabCapture`, then runs the Web Audio graph, the metronome scheduler and the analysis. |
+| `analysis.js` | Key detection (chroma + Krumhansl profiles) and tempo/phase detection (onset autocorrelation + comb filter). Pure JS, so it can be tested in Node. |
+| `worklet.js` | AudioWorklets: the onset-strength envelope (for BPM), and the real-time pitch shifter (two crossfaded delay-line read heads, about 30 ms latency). |
+| speed | The popup injects a small script into the tab that sets `playbackRate` (with `preservesPitch`) on its `<video>`/`<audio>` elements and re-applies it when a new video starts. |
+| `background.js` | Keeps the toolbar "ON" badge in sync. |
+
+## Limits
+- **The stems are not AI separation.** They come from splitting the audio by frequency band and by stereo position (centre vs. sides). This runs in real time with no added delay, but sounds overlap. For example, the snare often sits in the centre with the vocal, and a guitar panned to the centre counts as "vocals". To get Moises-level stems you need a neural model (Demucs / HTDemucs / MDX). Ways to add one:
+  - Run it in the browser with `onnxruntime-web` + WebGPU on short chunks. This is heavy and adds a few seconds of delay.
+  - Send the audio to a backend running Demucs, then play back the separated stems.
+- Chrome blocks capturing `chrome://` pages and the Web Store.
+- Key and BPM take about 5–10 s to settle. Detection resets after more than 2.5 s of silence (a song change), or when you press ↻.
+
+- The transpose uses a simple, fast pitch-shift method. Small shifts (±1–3 semitones) sound clean. Big shifts give a slight chorus/"warble" sound, and the music is delayed about 30 ms relative to the metronome while transposing. A phase-vocoder shifter would sound cleaner but adds more delay.
+- Speed only works where the page uses a normal `<video>`/`<audio>` element (YouTube, Vimeo, SoundCloud and most others). If a player hides its audio element, the popup says no player was found.
+
+## Ideas for next steps
+A–B loop, a chord display, a higher-quality phase-vocoder pitch shifter, and AI stems. Contributions are welcome — open an issue or a pull request.
+
+## License
+[MIT](LICENSE)

@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>StemTab</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="logo">◐</span> StemTab</div>
+      <button id="power" class="power">Start</button>
+    </header>
+    <div id="where" class="where">Play music in this tab, then press Start.</div>
+    <div id="error" class="error" hidden></div>
+
+    <section class="card readout">
+      <div class="cell">
+        <div class="label">Key</div>
+        <div class="big" id="key">—</div>
+        <div class="sub" id="keySub">listening…</div>
+      </div>
+      <div class="cell">
+        <div class="label">Tempo</div>
+        <div class="big"><span id="bpm">—</span><small> BPM</small></div>
+        <div class="beats" id="beats"></div>
+      </div>
+      <div class="chroma" id="chroma"></div>
+      <button class="ghost tiny reset" id="redetect" title="Forget what was heard and detect again">↻ Re-detect</button>
+    </section>
+
+    <section class="card">
+      <div class="row head">
+        <h2>Pitch &amp; Speed</h2>
+        <button class="ghost tiny" id="psReset">Reset</button>
+      </div>
+      <div class="row metro">
+        <span class="lbl">Transpose</span>
+        <button class="ghost" id="semiDown">−</button>
+        <div class="metroBpm"><span id="semi">0</span><small id="newKey">semitones</small></div>
+        <button class="ghost" id="semiUp">+</button>
+      </div>
+      <div class="row slider"><span>Fine tune</span><input type="range" id="cents" min="-50" max="50" step="1" /><output id="centsOut"></output></div>
+      <div class="row slider"><span>Speed</span><input type="range" id="speed" min="0.25" max="2" step="0.05" /><output id="speedOut"></output></div>
+      <div class="row chips left" id="speedChips"></div>
+      <p class="hint" id="speedHint">Speed keeps the pitch. It controls the video/audio player in this tab.</p>
+    </section>
+
+    <section class="card">
+      <div class="row head">
+        <h2>Stems</h2>
+        <div class="chips" id="stemPresets"></div>
+      </div>
+      <div id="stems"></div>
+      <p class="hint">Real-time frequency + stereo-field split, not AI separation — works best on studio mixes with centred vocals.</p>
+    </section>
+
+    <section class="card">
+      <div class="row head">
+        <h2>Metronome</h2>
+        <label class="switch"><input type="checkbox" id="metroOn" /><span></span></label>
+      </div>
+      <div class="row metro">
+        <button class="ghost" id="bpmDown">−</button>
+        <div class="metroBpm"><span id="metroBpm">120</span><small id="metroMode">manual</small></div>
+        <button class="ghost" id="bpmUp">+</button>
+        <button class="ghost" id="half">½</button>
+        <button class="ghost" id="double">×2</button>
+        <button class="accent" id="tap">TAP</button>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="metroAuto" /> Follow song</label>
+        <label class="check">Beats
+          <select id="metroBeats">
+            <option value="1">—</option><option>2</option><option>3</option><option selected>4</option><option>6</option>
+          </select>
+        </label>
+      </div>
+      <div class="row slider"><span>Click vol</span><input type="range" id="metroVol" min="0" max="1.5" step="0.01" /></div>
+    </section>
+
+    <section class="card">
+      <div class="row head">
+        <h2>Equalizer</h2>
+        <select id="eqPreset"></select>
+        <label class="switch"><input type="checkbox" id="eqOn" /><span></span></label>
+      </div>
+      <div class="eqwrap">
+        <canvas id="spec" width="680" height="220"></canvas>
+        <div class="eq" id="eq"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row slider"><span>Master</span><input type="range" id="master" min="0" max="2" step="0.01" /><output id="masterOut"></output></div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

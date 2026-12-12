@@ -1,0 +1,434 @@
+const $ = (s) => document.querySelector(s);
+
+const STEMS = [
+  { k: 'vocals', name: 'Vocals', sub: 'centre · 200 Hz–5 kHz' },
+  { k: 'inst', name: 'Guitar / Keys', sub: 'stereo sides · 200 Hz–5 kHz' },
+  { k: 'bass', name: 'Bass & Kick', sub: 'below 200 Hz' },
+  { k: 'high', name: 'Cymbals & Air', sub: 'above 5 kHz' },
+];
+const STEM_KEYS = STEMS.map((s) => s.k);
+const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const EQ_LABELS = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+const EQ_PRESETS = {
+  Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  'Bass boost': [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+  'Vocal clarity': [-3, -2, -1, 0, 1, 3, 4, 3, 1, 0],
+  'Guitar focus': [-4, -3, -1, 1, 2, 3, 3, 1, -1, -2],
+  'Bass practice': [-6, -4, 2, 4, 3, 0, -2, -3, -4, -4],
+  Loudness: [5, 4, 2, 0, -1, -1, 0, 2, 4, 5],
+  Treble: [0, 0, 0, 0, 0, 0, 2, 4, 5, 6],
+};
+const STEM_PRESETS = {
+  'All': () => ({ stems: { vocals: 1, inst: 1, bass: 1, high: 1 }, mute: off(), solo: off() }),
+  'Karaoke': () => ({ stems: { vocals: 0, inst: 1, bass: 1, high: 1 }, mute: off(), solo: off() }),
+  'No bass': () => ({ stems: { vocals: 1, inst: 1, bass: 0, high: 1 }, mute: off(), solo: off() }),
+  'Vocals only': () => ({ mute: off(), solo: { ...off(), vocals: true } }),
+  'Bass only': () => ({ mute: off(), solo: { ...off(), bass: true } }),
+};
+function off() { return { vocals: false, inst: false, bass: false, high: false }; }
+
+const DEFAULTS = {
+  master: 1,
+  stems: { vocals: 1, inst: 1, bass: 1, high: 1 },
+  mute: off(),
+  solo: off(),
+  eqOn: true,
+  eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  eqPreset: 'Flat',
+  metro: { on: false, auto: true, bpm: 120, mult: 1, vol: 0.6, beats: 4 },
+  pitch: { semi: 0, cents: 0 },
+  speed: 1,
+};
+const SPEED_CHIPS = [0.5, 0.75, 0.9, 1, 1.25, 1.5];
+
+let S;            // settings
+let tab;          // active tab
+let live = false; // engine capturing *this* tab
+let engineUp = false;
+let lastStatus = null;
+
+// ---------------- messaging ----------------
+async function send(msg) {
+  try { return await chrome.runtime.sendMessage({ target: 'offscreen', ...msg }); }
+  catch { return null; }
+}
+async function offscreenExists() {
+  const c = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
+  return c.length > 0;
+}
+async function ensureOffscreen() {
+  if (await offscreenExists()) return;
+  await chrome.offscreen.createDocument({
+    url: 'offscreen.html',
+    reasons: ['USER_MEDIA'],
+    justification: 'Process captured tab audio (EQ, stems, analysis).',
+  });
+}
+
+let saveT;
+function commit() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => chrome.storage.local.set({ settings: S }), 150);
+  if (engineUp) send({ type: 'set', settings: S });
+  renderState();
+}
+
+// ---------------- start / stop ----------------
+async function toggle() {
+  showError('');
+  if (live) {
+    await send({ type: 'stop' });
+    live = false;
+    renderWhere(null);
+    return;
+  }
+  try {
+    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+    await ensureOffscreen();
+    engineUp = true;
+    const r = await send({ type: 'start', streamId, settings: S, tab: { id: tab.id, title: tab.title } });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Audio engine did not respond.');
+    live = true;
+    if (S.speed !== 1) applySpeed();
+  } catch (e) {
+    const m = String(e.message || e);
+    showError(
+      /chrome:\/\/|Chrome pages|webstore/i.test(m)
+        ? 'Chrome does not allow capturing this page. Open a normal website (YouTube, Spotify Web, SoundCloud…).'
+        : /active stream/i.test(m)
+        ? 'This tab is already being captured. Close and reopen the popup.'
+        : m
+    );
+  }
+  renderWhere(live ? { tab: { id: tab.id, title: tab.title } } : null);
+}
+
+function showError(m) { const el = $('#error'); el.hidden = !m; el.textContent = m; }
+
+// ---------------- UI build ----------------
+function buildStems() {
+  const wrap = $('#stems');
+  for (const st of STEMS) {
+    const row = document.createElement('div');
+    row.className = 'stem';
+    row.dataset.k = st.k;
+    row.innerHTML = `
+      <div class="name">${st.name}<small>${st.sub}</small></div>
+      <button class="ghost m" title="Mute">M</button>
+      <button class="ghost s" title="Solo">S</button>
+      <input type="range" min="0" max="1.5" step="0.01" />
+      <output></output>`;
+    const [m, s] = row.querySelectorAll('button');
+    const r = row.querySelector('input');
+    m.onclick = () => { S.mute[st.k] = !S.mute[st.k]; commit(); };
+    s.onclick = () => { S.solo[st.k] = !S.solo[st.k]; commit(); };
+    r.oninput = () => { S.stems[st.k] = +r.value; commit(); };
+    r.ondblclick = () => { S.stems[st.k] = 1; commit(); };
+    wrap.appendChild(row);
+  }
+  const chips = $('#stemPresets');
+  for (const name of Object.keys(STEM_PRESETS)) {
+    const b = document.createElement('button');
+    b.className = 'ghost';
+    b.textContent = name;
+    b.onclick = () => { Object.assign(S, STEM_PRESETS[name]()); if (!S.stems) S.stems = { ...DEFAULTS.stems }; commit(); };
+    chips.appendChild(b);
+  }
+}
+
+function buildEq() {
+  const eq = $('#eq');
+  EQ_LABELS.forEach((lab, i) => {
+    const d = document.createElement('div');
+    d.className = 'band';
+    d.innerHTML = `<input type="range" min="-12" max="12" step="0.5" title="${lab} Hz"/><span>${lab}</span>`;
+    const r = d.querySelector('input');
+    r.oninput = () => { S.eq[i] = +r.value; S.eqPreset = 'Custom'; commit(); };
+    r.ondblclick = () => { S.eq[i] = 0; S.eqPreset = 'Custom'; commit(); };
+    eq.appendChild(d);
+  });
+  const sel = $('#eqPreset');
+  for (const n of [...Object.keys(EQ_PRESETS), 'Custom']) sel.add(new Option(n, n));
+  sel.onchange = () => {
+    if (EQ_PRESETS[sel.value]) S.eq = [...EQ_PRESETS[sel.value]];
+    S.eqPreset = sel.value;
+    commit();
+  };
+  $('#eqOn').onchange = (e) => { S.eqOn = e.target.checked; commit(); };
+}
+
+function buildMetro() {
+  const setBpm = (v) => { S.metro.bpm = Math.max(30, Math.min(300, Math.round(v * 10) / 10)); };
+  $('#metroOn').onchange = (e) => { S.metro.on = e.target.checked; commit(); };
+  $('#metroAuto').onchange = (e) => {
+    S.metro.auto = e.target.checked;
+    if (!S.metro.auto && lastStatus && lastStatus.bpm) setBpm(lastStatus.bpm); // freeze at detected tempo
+    commit();
+  };
+  $('#metroBeats').onchange = (e) => { S.metro.beats = +e.target.value; commit(); };
+  $('#metroVol').oninput = (e) => { S.metro.vol = +e.target.value; commit(); };
+  $('#bpmDown').onclick = () => { manual(); setBpm(S.metro.bpm - 1); commit(); };
+  $('#bpmUp').onclick = () => { manual(); setBpm(S.metro.bpm + 1); commit(); };
+  $('#half').onclick = () => {
+    if (S.metro.auto) S.metro.mult = Math.max(0.25, (S.metro.mult || 1) / 2); else setBpm(S.metro.bpm / 2);
+    commit();
+  };
+  $('#double').onclick = () => {
+    if (S.metro.auto) S.metro.mult = Math.min(4, (S.metro.mult || 1) * 2); else setBpm(S.metro.bpm * 2);
+    commit();
+  };
+  function manual() {
+    if (S.metro.auto) {
+      S.metro.auto = false;
+      if (lastStatus && lastStatus.bpm) S.metro.bpm = Math.round(lastStatus.bpm);
+    }
+  }
+
+  // Tap tempo: average of recent intervals; each tap also re-aligns the downbeat.
+  let taps = [];
+  $('#tap').onclick = () => {
+    const now = performance.now();
+    taps = taps.filter((t) => now - t < 3000);
+    taps.push(now);
+    if (taps.length >= 2) {
+      const iv = [];
+      for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i - 1]);
+      S.metro.auto = false;
+      setBpm(60000 / (iv.reduce((a, b) => a + b) / iv.length));
+    }
+    commit();
+    send({ type: 'tap' });
+  };
+}
+
+// ---------------- Pitch & speed ----------------
+// Runs inside the page: sets playbackRate on every <video>/<audio>, keeps pitch, and
+// re-applies when the site starts a new media element (e.g. next YouTube video).
+function pageSetRate(rate) {
+  window.__stemtabRate = rate;
+  const apply = (m) => {
+    m.preservesPitch = true;
+    if (Math.abs(m.playbackRate - window.__stemtabRate) > 1e-3) m.playbackRate = window.__stemtabRate;
+  };
+  const media = document.querySelectorAll('video, audio');
+  media.forEach(apply);
+  if (!window.__stemtabHook) {
+    window.__stemtabHook = true;
+    const onEv = (e) => {
+      if (e.target instanceof HTMLMediaElement && window.__stemtabRate !== 1) apply(e.target);
+    };
+    document.addEventListener('play', onEv, true);
+    document.addEventListener('loadedmetadata', onEv, true);
+  }
+  return media.length;
+}
+
+async function applySpeed() {
+  const hint = $('#speedHint');
+  try {
+    const res = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      func: pageSetRate,
+      args: [S.speed],
+    });
+    const found = res.reduce((n, r) => n + (r.result || 0), 0);
+    hint.textContent = found
+      ? 'Speed keeps the pitch. It controls the video/audio player in this tab.'
+      : 'No video/audio player found on this page, so speed can’t be changed here.';
+  } catch (e) {
+    hint.textContent = 'Speed can’t be changed on this page (' + (e.message || e) + ').';
+  }
+}
+
+function buildPitch() {
+  const setSemi = (v) => { S.pitch.semi = Math.max(-12, Math.min(12, v)); commit(); };
+  $('#semiDown').onclick = () => setSemi(S.pitch.semi - 1);
+  $('#semiUp').onclick = () => setSemi(S.pitch.semi + 1);
+  $('#cents').oninput = (e) => { S.pitch.cents = +e.target.value; commit(); };
+  $('#cents').ondblclick = () => { S.pitch.cents = 0; commit(); };
+  const setSpeed = (v) => { S.speed = Math.round(v * 100) / 100; commit(); applySpeed(); };
+  $('#speed').oninput = (e) => setSpeed(+e.target.value);
+  $('#speed').ondblclick = () => setSpeed(1);
+  const chips = $('#speedChips');
+  for (const v of SPEED_CHIPS) {
+    const b = document.createElement('button');
+    b.className = 'ghost';
+    b.dataset.v = v;
+    b.textContent = v + '×';
+    b.onclick = () => setSpeed(v);
+    chips.appendChild(b);
+  }
+  $('#psReset').onclick = () => {
+    S.pitch = { semi: 0, cents: 0 };
+    const sp = S.speed !== 1;
+    S.speed = 1;
+    commit();
+    if (sp) applySpeed();
+  };
+}
+
+function renderPitch() {
+  const semi = S.pitch.semi;
+  const el = $('#semi');
+  el.textContent = (semi > 0 ? '+' : '') + semi;
+  el.className = semi > 0 ? 'up' : semi < 0 ? 'down' : '';
+  const k = lastStatus && lastStatus.key;
+  if (k && semi) {
+    const minor = k.short.endsWith('m');
+    const pc = NOTES.indexOf(minor ? k.short.slice(0, -1) : k.short);
+    $('#newKey').textContent = `${k.short} → ${NOTES[(((pc + semi) % 12) + 12) % 12]}${minor ? 'm' : ''}`;
+  } else {
+    $('#newKey').textContent = 'semitones';
+  }
+  $('#cents').value = S.pitch.cents;
+  $('#centsOut').textContent = (S.pitch.cents > 0 ? '+' : '') + S.pitch.cents + '¢';
+  $('#speed').value = S.speed;
+  $('#speedOut').textContent = String(S.speed) + '×';
+  document.querySelectorAll('#speedChips button').forEach((b) => b.classList.toggle('on', +b.dataset.v === S.speed));
+}
+
+// ---------------- UI render ----------------
+function renderState() {
+  document.querySelectorAll('.stem').forEach((row) => {
+    const k = row.dataset.k;
+    const anySolo = STEM_KEYS.some((x) => S.solo[x]);
+    row.querySelector('.m').classList.toggle('on', S.mute[k]);
+    row.querySelector('.s').classList.toggle('on', S.solo[k]);
+    row.querySelector('input').value = S.stems[k];
+    row.querySelector('output').textContent = Math.round(S.stems[k] * 100) + '%';
+    row.classList.toggle('off', S.mute[k] || (anySolo && !S.solo[k]) || S.stems[k] === 0);
+  });
+  document.querySelectorAll('.band input').forEach((r, i) => (r.value = S.eq[i]));
+  $('#eqPreset').value = S.eqPreset || 'Custom';
+  $('#eqOn').checked = S.eqOn;
+  $('.eqwrap').classList.toggle('off', !S.eqOn);
+  $('#metroOn').checked = S.metro.on;
+  $('#metroAuto').checked = S.metro.auto;
+  $('#metroBeats').value = String(S.metro.beats);
+  $('#metroVol').value = S.metro.vol;
+  $('#master').value = S.master;
+  $('#masterOut').textContent = Math.round(S.master * 100) + '%';
+  renderMetroBpm();
+  renderBeats(null);
+  renderPitch();
+}
+
+function renderMetroBpm() {
+  const st = lastStatus;
+  if (S.metro.auto) {
+    $('#metroBpm').textContent = st && st.bpm ? st.bpm.toFixed(1) : '…';
+    const m = S.metro.mult || 1;
+    $('#metroMode').textContent = 'following song' + (m !== 1 ? ` ×${m}` : '');
+  } else {
+    $('#metroBpm').textContent = (+S.metro.bpm).toFixed(1).replace(/\.0$/, '');
+    $('#metroMode').textContent = 'manual';
+  }
+}
+
+function renderWhere(st) {
+  const el = $('#where');
+  const p = $('#power');
+  if (st && st.tab && st.tab.id === tab.id) {
+    live = true;
+    el.innerHTML = '';
+    el.append('● Live on ');
+    const b = document.createElement('b'); b.textContent = tab.title || 'this tab'; el.append(b);
+    p.textContent = 'Stop'; p.classList.add('live');
+  } else if (st && st.tab) {
+    live = false;
+    el.innerHTML = '';
+    el.append('Running on another tab: ');
+    const b = document.createElement('b'); b.textContent = st.tab.title || ''; el.append(b);
+    p.textContent = 'Use this tab'; p.classList.remove('live');
+  } else {
+    live = false;
+    el.textContent = 'Play music in this tab, then press Start.';
+    p.textContent = 'Start'; p.classList.remove('live');
+  }
+}
+
+let beatEls = [];
+function renderBeats(beat) {
+  const n = Math.max(1, S.metro.beats === 1 ? 4 : S.metro.beats);
+  if (beatEls.length !== n) {
+    const w = $('#beats'); w.innerHTML = '';
+    beatEls = Array.from({ length: n }, () => w.appendChild(document.createElement('i')));
+  }
+  const cur = beat == null ? -1 : ((beat % n) + n) % n;
+  beatEls.forEach((el, i) => { el.className = i === cur ? 'on' + (i === 0 && S.metro.beats > 1 ? ' down' : '') : ''; });
+}
+
+function buildChroma() {
+  const w = $('#chroma');
+  for (const n of NOTES) {
+    const d = document.createElement('div');
+    d.innerHTML = `<b></b><span>${n}</span>`;
+    w.appendChild(d);
+  }
+}
+
+function renderStatus(st) {
+  lastStatus = st;
+  renderWhere(st && st.active ? st : null);
+  if (!st || !st.active) return;
+  if (st.key) {
+    $('#key').textContent = st.key.short;
+    const pct = Math.round(Math.max(0, st.key.conf) * 100);
+    $('#keySub').textContent = `${st.key.name} · ${st.key.camelot} · ${pct}%  (alt ${st.alt.name})`;
+  } else {
+    $('#key').textContent = '—';
+    $('#keySub').textContent = 'listening…';
+  }
+  $('#bpm').textContent = st.bpm ? Math.round(st.bpm) : '—';
+  const rootPc = st.key ? NOTES.indexOf(st.key.short.replace('m', '')) : -1;
+  $('#chroma').querySelectorAll('b').forEach((b, i) => {
+    b.style.height = Math.max(2, (st.chroma[i] || 0) * 30) + 'px';
+    b.classList.toggle('root', i === rootPc);
+  });
+  renderBeats(st.tab && st.tab.id === tab.id ? st.beat : null);
+  renderMetroBpm();
+  renderPitch();
+  drawSpectrum(st.spectrum);
+}
+
+function drawSpectrum(bands) {
+  const c = $('#spec'), x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height);
+  if (!bands) return;
+  const w = c.width / bands.length;
+  const grad = x.createLinearGradient(0, c.height, 0, 0);
+  grad.addColorStop(0, '#7c5cff');
+  grad.addColorStop(1, '#22d3ee');
+  x.fillStyle = grad;
+  bands.forEach((v, i) => {
+    const h = (v / 255) * c.height;
+    x.fillRect(i * w + 1, c.height - h, w - 2, h);
+  });
+}
+
+// ---------------- init ----------------
+(async function init() {
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const stored = (await chrome.storage.local.get('settings')).settings || {};
+  S = structuredClone(DEFAULTS);
+  for (const k of Object.keys(stored)) {
+    S[k] = typeof DEFAULTS[k] === 'object' && !Array.isArray(DEFAULTS[k]) ? { ...DEFAULTS[k], ...stored[k] } : stored[k];
+  }
+
+  buildStems();
+  buildEq();
+  buildMetro();
+  buildChroma();
+  buildPitch();
+  $('#master').oninput = (e) => { S.master = +e.target.value; commit(); };
+  $('#power').onclick = toggle;
+  $('#redetect').onclick = () => send({ type: 'reset' });
+  renderState();
+
+  engineUp = await offscreenExists();
+  const poll = async () => {
+    if (engineUp) renderStatus(await send({ type: 'status' }));
+    setTimeout(poll, 50);
+  };
+  poll();
+})();
