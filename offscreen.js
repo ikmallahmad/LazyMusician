@@ -10,7 +10,7 @@ const { createKeyAccumulator, detectTempo, median } = self.StemAnalysis;
 
 // Bump together with ENGINE_BUILD in popup.js whenever the popup<->engine messages change.
 // The popup restarts an engine whose build doesn't match (e.g. files updated without a reload).
-const ENGINE_BUILD = 5;
+const ENGINE_BUILD = 6;
 const ONSET_SECONDS = 10;
 
 let ctx = null;
@@ -320,16 +320,8 @@ function finishRec() {
   if (!files.length) return;
   const take = { id: ++takeId, name: r.name, seconds, date: Date.now(), files };
   takes.unshift(take);
-  // Save without needing the popup open (it is usually closed when a song ends).
-  if (!settings || !settings.rec || settings.rec.autosave !== false) {
-    chrome.runtime.sendMessage({
-      target: 'bg',
-      type: 'download',
-      name: take.name,
-      live: !!stream,
-      files: files.map(({ url, label }) => ({ url, label })),
-    }).catch(() => {});
-  }
+  // Nothing is downloaded automatically: the files are listed in the app for the user to pick.
+  chrome.runtime.sendMessage({ target: 'bg', type: 'ready', live: !!stream }).catch(() => {});
 }
 
 function wavBlob(chunks, sampleRate, channels) {

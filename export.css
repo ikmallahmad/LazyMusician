@@ -36,3 +36,5 @@ html.embed, html.embed body { height: auto; background: transparent; }
 html.embed body { padding: 0 2px 8px; max-width: none; }
 html.embed .top, html.embed .title, html.embed .lead { display: none; }
 html.embed .drop { padding: 28px 12px; }
+html.embed .notice { display: none; }
+html.embed .filehint { margin-top: -8px; }
