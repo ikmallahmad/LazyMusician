@@ -1,4 +1,4 @@
-// StemTab audio engine. Lives in an offscreen document so processing continues after the popup closes.
+// LazyMusician audio engine. Lives in an offscreen document so processing continues after the popup closes.
 //
 // Graph:
 //   tab stream ─┬─► [LP 200]  ─► bass gain ───────────────┐
@@ -413,7 +413,19 @@ function finishRec() {
     seconds = Math.max(seconds, t.bytes / (4 * r.sr));
     files.push({ key: k, label: REC_LABELS[k], url: URL.createObjectURL(blob), bytes: blob.size });
   }
-  if (files.length) takes.unshift({ id: ++takeId, name: r.name, seconds, date: Date.now(), files });
+  if (!files.length) return;
+  const take = { id: ++takeId, name: r.name, seconds, date: Date.now(), files };
+  takes.unshift(take);
+  // Save without needing the popup open (it is usually closed when a song ends).
+  if (!settings || !settings.rec || settings.rec.autosave !== false) {
+    chrome.runtime.sendMessage({
+      target: 'bg',
+      type: 'download',
+      name: take.name,
+      live: !!stream,
+      files: files.map(({ url, label }) => ({ url, label })),
+    }).catch(() => {});
+  }
 }
 
 function wavBlob(chunks, sampleRate, channels) {

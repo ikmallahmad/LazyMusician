@@ -1,11 +1,11 @@
-# StemTab
+# LazyMusician
 
 A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify Web, SoundCloud, and so on). It gives you:
 
 - **Stems**: volume, mute and solo for Vocals, Guitar/Keys, Bass & Kick, and Cymbals & Air. Presets include Karaoke, No bass, Vocals only and Bass only.
 - **Transpose** ±12 semitones, plus fine tune ±50 cents, without changing the speed. It shows the new key (for example `Am → Bm`).
 - **Speed** from 0.25× to 2× without changing the pitch, with quick buttons for 0.5×, 0.75×, 0.9×, 1×, 1.25× and 1.5×.
-- **Record & Export**: save the **Master** (exactly what you hear) and/or each **stem** (Vocals, Guitar/Keys, Bass, Cymbals) as separate WAV files. It can rewind the song, record it and stop automatically when the song ends. Files are saved to `Downloads/StemTab/`.
+- **Record & Export**: save the **Master** (exactly what you hear) and/or each **stem** (Vocals, Guitar/Keys, Bass, Cymbals) as separate WAV files. Just press Record: it starts capturing the tab, rewinds the song, records it, stops when the song ends and saves the files to `Downloads/LazyMusician/` automatically, even if the popup is closed.
 - **10-band EQ** with presets and a live spectrum.
 - **Key detection** (for example `Am · 8A`), with a second-best guess and a chroma display.
 - **BPM detection** with beat lights.
@@ -14,7 +14,7 @@ A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify 
 ## Install (developer mode)
 1. Open `chrome://extensions` (or `edge://extensions`).
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and choose this `stemtab` folder.
+3. Click **Load unpacked** and choose the project folder (the one that contains `manifest.json`).
 4. Pin the extension, play a song, click the icon and press **Start**.
 
 ## How it works
