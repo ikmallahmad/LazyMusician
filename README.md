@@ -1,11 +1,14 @@
 # LazyMusician
 
+![LazyMusician](store/promo-marquee-1400x560.png)
+
 A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify Web, SoundCloud, and so on). It opens as a **side panel** next to the page, with a navigation rail, a **Dashboard** that shows everything at a glance, and a page for each tool. It gives you:
 
 - **Stems**: Vocals, Drums, Bass and Other (guitars, keys, strings), each with volume, mute and solo, separated live. Practice presets: Full mix, Karaoke, Vocals only, Drumless, Bassless and Rhythm section. An **Isolation** control goes from Natural (full sound) to Strong (cuts more of the background).
 - **Transpose** ±12 semitones, plus fine tune ±50 cents, without changing the speed. It shows the new key (for example `Am → Bm`).
 - **Speed** from 0.25× to 2× without changing the pitch, with quick buttons for 0.5×, 0.75×, 0.9×, 1×, 1.25× and 1.5×.
 - **⚡ Instant Export**: drop a song file (MP3, WAV, M4A, FLAC, OGG…) and get the master and any stems as WAV files in seconds, without playing the song. It also shows the song’s key and BPM. All tracks come from one separation pass. Find it on the **Export** page.
+- **Process this song** (one click on the Dashboard): restarts the song in the tab, captures it to the end and saves the Master plus Vocals, Drums, Bass and Other to `Downloads/LazyMusician/`, with a progress bar. It runs in real time because the extension can only hear the tab while it plays. It does not download songs from YouTube or other sites.
 - **Record & Export** (live, for streaming sites): save the **Master** (exactly what you hear) and/or each **stem** (Vocals, Drums, Bass, Other) as separate WAV files. Just press Record: it starts capturing the tab, rewinds the song, records it, stops when the song ends and saves the files to `Downloads/LazyMusician/` automatically, even if the panel is closed.
 - **10-band EQ** with presets and a live spectrum.
 - **Key detection** (for example `Am · 8A`). It reads the chords and the bass the way a musician would, with a chroma display.
@@ -62,6 +65,15 @@ The masks add up to 1, so Vocals + Drums + Bass + Other equals the original song
 
 ## Ideas for next steps
 A–B loop, a chord display, a higher-quality phase-vocoder pitch shifter, and AI stems. Contributions are welcome — open an issue or a pull request.
+
+## Publishing to the Chrome Web Store
+Everything for the listing is in [`store/`](store): screenshots, promo tiles, the listing text with permission justifications ([LISTING.md](store/LISTING.md)), and the privacy policy ([PRIVACY.md](PRIVACY.md)).
+
+Build the upload zip (it contains only the extension files):
+```powershell
+powershell -ExecutionPolicy Bypass -File store\package.ps1
+```
+This creates `dist/LazyMusician-<version>.zip`.
 
 ## License
 [MIT](LICENSE)

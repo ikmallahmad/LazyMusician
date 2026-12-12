@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Chrome Web Store promo art. Rendered to PNG with ?size=small (440×280) or ?size=marquee (1400×560). -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,500;9..40,700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #f7f5f0; color: #161616; overflow: hidden; }
+  .art { position: relative; overflow: hidden; display: flex; align-items: center; }
+  .small { width: 440px; height: 280px; padding: 30px 32px; }
+  .marquee { width: 1400px; height: 560px; padding: 70px 90px; }
+  .copy { position: relative; z-index: 2; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .1em; color: #ff3c00; }
+  .brand img { display: block; }
+  h1 { font-family: Anton, sans-serif; font-weight: 400; text-transform: uppercase; line-height: .95; color: #161616; }
+  h1 em { font-style: normal; color: #ff3c00; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags span { border: 1px solid #161616; border-radius: 99px; padding: 5px 11px; font-weight: 500; }
+  .small .brand { font-size: 12px; margin-bottom: 14px; } .small .brand img { width: 28px; }
+  .small h1 { font-size: 46px; margin-bottom: 14px; }
+  .small .tags span { font-size: 11px; padding: 4px 9px; }
+  .small .copy { max-width: 250px; }
+  .marquee .brand { font-size: 20px; margin-bottom: 26px; } .marquee .brand img { width: 52px; }
+  .marquee h1 { font-size: 108px; margin-bottom: 30px; }
+  .marquee .tags span { font-size: 19px; padding: 8px 16px; }
+  .marquee .tags { gap: 10px; max-width: 640px; }
+  /* faders on the right */
+  .mixer { position: absolute; top: 0; bottom: 0; right: 0; background: #ff3c00; display: flex; align-items: center; justify-content: center; }
+  .small .mixer { width: 150px; gap: 20px; } .marquee .mixer { width: 520px; gap: 88px; }
+  .f { position: relative; height: 70%; width: 4px; background: rgba(255,255,255,.45); border-radius: 4px; }
+  .f b { position: absolute; left: 50%; transform: translateX(-50%); background: #f7f5f0; border-radius: 6px; }
+  .small .f b { width: 26px; height: 16px; } .marquee .f b { width: 72px; height: 40px; border-radius: 12px; }
+  .f b.ink { background: #161616; }
+  .f small { position: absolute; bottom: -26px; left: 50%; transform: translateX(-50%); color: #fff; font-weight: 700; white-space: nowrap; }
+  .small .f small { display: none; } .marquee .f small { font-size: 18px; bottom: -40px; }
+</style></head>
+<body>
+<div class="art" id="art">
+  <div class="copy">
+    <div class="brand"><img src="../icons/icon128.png" alt="">LAZYMUSICIAN</div>
+    <h1>Practice with<br><em>any song</em></h1>
+    <div class="tags"><span>Vocals · Drums · Bass · Other</span><span>Tuner</span><span>Key &amp; BPM</span><span>Pitch &amp; Speed</span><span class="m">Metronome</span><span class="m">Export stems</span></div>
+  </div>
+  <div class="mixer">
+    <div class="f"><b class="ink" style="top:18%"></b><small>Vocals</small></div>
+    <div class="f"><b style="top:58%"></b><small>Drums</small></div>
+    <div class="f"><b style="top:34%"></b><small>Bass</small></div>
+    <div class="f"><b style="top:66%"></b><small>Other</small></div>
+  </div>
+</div>
+<script>
+  const size = new URLSearchParams(location.search).get('size') || 'small';
+  document.getElementById('art').classList.add(size);
+  if (size === 'small') document.querySelectorAll('.tags .m').forEach((e) => e.remove());
+</script>
+</body></html>
