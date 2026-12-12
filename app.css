@@ -342,3 +342,18 @@ button { touch-action: manipulation; }
 @media (max-width: 480px) {
   .hero .reset { position: static; grid-column: 1 / -1; justify-self: start; margin-top: 8px; }
 }
+
+/* ---------- Support ---------- */
+.rail-gap { flex: 1; min-height: 8px; }
+.support { margin-bottom: 12px; }
+a.card.sup { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--k); transition: border-color 0.15s, transform 0.15s; }
+a.card.sup:hover { border-color: var(--o); transform: translateY(-1px); }
+a.card.sup b { font-size: 15px; }
+a.card.sup span { font-size: 13px; color: var(--k2); line-height: 1.45; }
+a.card.sup i { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--o); margin-top: auto; }
+.credit { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line, rgba(0,0,0,.1)); }
+.credit img { width: 40px; height: 40px; }
+.credit div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--k2); }
+.credit b { color: var(--k); font-size: 14px; }
+.credit a, .made a { color: var(--k); font-weight: 700; }
+.made { text-align: center; font-size: 12px; color: var(--k2); margin: 18px 0 4px; }
