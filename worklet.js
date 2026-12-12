@@ -131,3 +131,59 @@ class PitchProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor('pitch', PitchProcessor);
+
+// Recorder: converts its stereo input to 16-bit interleaved PCM and posts it in chunks.
+// Start/stop are given as AudioContext times so every track of a take is sample-aligned.
+class RecorderProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.state = 'idle';
+    this.startAt = 0;
+    this.stopAt = Infinity;
+    this.block = new Int16Array(16384);
+    this.pos = 0;
+    this.port.onmessage = (e) => {
+      const m = e.data;
+      if (m.cmd === 'start') { this.state = 'armed'; this.startAt = m.at; this.stopAt = Infinity; }
+      else if (m.cmd === 'stop') { this.stopAt = m.at; if (this.state === 'armed') this.finish(); }
+    };
+  }
+
+  flush() {
+    if (!this.pos) return;
+    const out = this.block.slice(0, this.pos);
+    this.port.postMessage(out, [out.buffer]);
+    this.pos = 0;
+  }
+
+  finish() {
+    this.flush();
+    this.port.postMessage({ done: true });
+    this.state = 'idle';
+  }
+
+  process(inputs) {
+    if (this.state === 'idle') return true;
+    const ch = inputs[0];
+    const L = ch && ch[0];
+    const R = ch && (ch[1] || ch[0]);
+    const len = L ? L.length : 128;
+    for (let i = 0; i < len; i++) {
+      const t = currentTime + i / sampleRate;
+      if (this.state === 'armed') {
+        if (t < this.startAt) continue;
+        this.state = 'rec';
+      }
+      if (t >= this.stopAt) { this.finish(); return true; }
+      let l = L ? L[i] : 0, r = R ? R[i] : 0;
+      l = l > 1 ? 1 : l < -1 ? -1 : l;
+      r = r > 1 ? 1 : r < -1 ? -1 : r;
+      this.block[this.pos++] = l < 0 ? l * 0x8000 : l * 0x7fff;
+      this.block[this.pos++] = r < 0 ? r * 0x8000 : r * 0x7fff;
+      if (this.pos >= this.block.length) this.flush();
+    }
+    return true;
+  }
+}
+
+registerProcessor('recorder', RecorderProcessor);

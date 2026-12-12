@@ -38,7 +38,15 @@ const DEFAULTS = {
   metro: { on: false, auto: true, bpm: 120, mult: 1, vol: 0.6, beats: 4 },
   pitch: { semi: 0, cents: 0 },
   speed: 1,
+  rec: { master: true, vocals: false, inst: false, bass: false, high: false, restart: true },
 };
+const REC_TRACKS = [
+  { k: 'master', name: 'Master' },
+  { k: 'vocals', name: 'Vocals' },
+  { k: 'inst', name: 'Guitar/Keys' },
+  { k: 'bass', name: 'Bass' },
+  { k: 'high', name: 'Cymbals' },
+];
 const SPEED_CHIPS = [0.5, 0.75, 0.9, 1, 1.25, 1.5];
 
 let S;            // settings
@@ -287,6 +295,136 @@ function renderPitch() {
   document.querySelectorAll('#speedChips button').forEach((b) => b.classList.toggle('on', +b.dataset.v === S.speed));
 }
 
+// ---------------- Record & export ----------------
+// Runs inside the page. phase 'prep': pause + rewind (so the take starts at 0:00) and stop the
+// recording when the song ends. phase 'play': start playback once recording is armed.
+function pageRecordHelper(phase, restart, token) {
+  const all = [...document.querySelectorAll('video, audio')];
+  if (phase === 'play') {
+    if (window.__stemtabRecMedia) window.__stemtabRecMedia.play().catch(() => {});
+    return true;
+  }
+  const media = all.find((m) => !m.paused) || all[0];
+  if (!media) return false;
+  window.__stemtabRecToken = token;
+  window.__stemtabRecMedia = restart ? media : null;
+  media.addEventListener('ended', () => {
+    if (window.__stemtabRecToken === token) chrome.runtime.sendMessage({ target: 'offscreen', type: 'recStop' });
+  }, { once: true });
+  if (restart) {
+    media.pause();
+    media.currentTime = 0;
+  }
+  return true;
+}
+
+async function runInPage(...args) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: pageRecordHelper, args });
+  } catch { /* page without a scriptable player: user records manually */ }
+}
+
+function buildRecord() {
+  const pick = $('#recPick');
+  for (const t of REC_TRACKS) {
+    const b = document.createElement('button');
+    b.className = 'ghost';
+    b.dataset.k = t.k;
+    b.textContent = t.name;
+    b.onclick = () => { S.rec[t.k] = !S.rec[t.k]; commit(); };
+    pick.appendChild(b);
+  }
+  const allStems = document.createElement('button');
+  allStems.className = 'ghost';
+  allStems.textContent = 'All';
+  allStems.onclick = () => {
+    const on = !REC_TRACKS.every((t) => S.rec[t.k]);
+    REC_TRACKS.forEach((t) => (S.rec[t.k] = on));
+    commit();
+  };
+  pick.appendChild(allStems);
+  $('#recRestart').onchange = (e) => { S.rec.restart = e.target.checked; commit(); };
+
+  $('#recBtn').onclick = async () => {
+    showError('');
+    if (lastStatus && lastStatus.rec) { send({ type: 'recStop' }); return; }
+    if (!live) { showError('Press Start on this tab first, then Record.'); return; }
+    const which = REC_TRACKS.map((t) => t.k).filter((k) => S.rec[k]);
+    if (!which.length) { showError('Pick at least one track to record.'); return; }
+    await runInPage('prep', S.rec.restart, String(Date.now()));
+    const r = await send({ type: 'recStart', which });
+    if (!r || !r.ok) { showError((r && r.error) || 'Could not start recording.'); return; }
+    if (S.rec.restart) setTimeout(() => runInPage('play'), 120);
+  };
+}
+
+function renderRecordPick() {
+  document.querySelectorAll('#recPick button[data-k]').forEach((b) => b.classList.toggle('on', !!S.rec[b.dataset.k]));
+  $('#recRestart').checked = S.rec.restart;
+}
+
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB');
+const safeName = (s) =>
+  (s || 'Recording').replace(/ - YouTube$/, '').replace(/[\\/:*?"<>|~]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Recording';
+
+function download(take, file) {
+  chrome.downloads.download({ url: file.url, filename: `StemTab/${safeName(take.name)} - ${file.label}.wav` });
+}
+
+let takesSig = '';
+function renderRecord(st) {
+  const r = st && st.rec;
+  const btn = $('#recBtn');
+  btn.classList.toggle('on', !!r);
+  btn.textContent = r ? (r.stopping ? 'Saving…' : '■ Stop') : '● Record';
+  const liveEl = $('#recLive');
+  liveEl.hidden = !r;
+  if (r) liveEl.textContent = `● REC ${fmtTime(r.seconds)} · ${r.tracks.length} track${r.tracks.length > 1 ? 's' : ''}`;
+
+  const takes = (st && st.takes) || [];
+  const sig = takes.map((t) => t.id).join(',');
+  if (sig === takesSig) return; // only rebuild when the list changes
+  takesSig = sig;
+  const wrap = $('#takes');
+  wrap.innerHTML = '';
+  for (const take of takes) {
+    const d = document.createElement('div');
+    d.className = 'take';
+    const head = document.createElement('div');
+    head.className = 't';
+    const title = document.createElement('b');
+    title.textContent = safeName(take.name);
+    title.title = take.name;
+    const len = document.createElement('small');
+    len.textContent = fmtTime(take.seconds);
+    const del = document.createElement('button');
+    del.className = 'ghost tiny';
+    del.textContent = '✕';
+    del.title = 'Delete this take';
+    del.onclick = () => send({ type: 'deleteTake', id: take.id });
+    head.append(title, len, del);
+    const files = document.createElement('div');
+    files.className = 'files';
+    if (take.files.length > 1) {
+      const all = document.createElement('button');
+      all.className = 'all';
+      all.textContent = '⬇ All';
+      all.onclick = () => take.files.forEach((f) => download(take, f));
+      files.appendChild(all);
+    }
+    for (const f of take.files) {
+      const b = document.createElement('button');
+      b.className = 'ghost';
+      b.innerHTML = `⬇ ${f.label}<small>${fmtSize(f.bytes)}</small>`;
+      b.onclick = () => download(take, f);
+      files.appendChild(b);
+    }
+    d.append(head, files);
+    wrap.appendChild(d);
+  }
+}
+
 // ---------------- UI render ----------------
 function renderState() {
   document.querySelectorAll('.stem').forEach((row) => {
@@ -311,6 +449,7 @@ function renderState() {
   renderMetroBpm();
   renderBeats(null);
   renderPitch();
+  renderRecordPick();
 }
 
 function renderMetroBpm() {
@@ -370,6 +509,7 @@ function buildChroma() {
 function renderStatus(st) {
   lastStatus = st;
   renderWhere(st && st.active ? st : null);
+  renderRecord(st);
   if (!st || !st.active) return;
   if (st.key) {
     $('#key').textContent = st.key.short;
@@ -420,6 +560,7 @@ function drawSpectrum(bands) {
   buildMetro();
   buildChroma();
   buildPitch();
+  buildRecord();
   $('#master').oninput = (e) => { S.master = +e.target.value; commit(); };
   $('#power').onclick = toggle;
   $('#redetect').onclick = () => send({ type: 'reset' });
