@@ -6,11 +6,11 @@
 //               └─► onset worklet (BPM / beat phase)
 //   metronome clicks ─► metro gain ─► speakers (not affected by EQ)
 
-const { detectKey, chromaFromSpectrum, detectTempo, median } = self.StemAnalysis;
+const { createKeyAccumulator, detectTempo, median } = self.StemAnalysis;
 
 // Bump together with ENGINE_BUILD in popup.js whenever the popup<->engine messages change.
 // The popup restarts an engine whose build doesn't match (e.g. files updated without a reload).
-const ENGINE_BUILD = 3;
+const ENGINE_BUILD = 4;
 const ONSET_SECONDS = 10;
 
 let ctx = null;
@@ -23,7 +23,8 @@ let timers = [];
 // analysis state
 let onset = { t: [], v: [], dt: 512 / 48000 };
 let tempo = { bpm: 0, conf: 0, hist: [] };
-let chromaAcc = new Float64Array(12);
+const keyAcc = createKeyAccumulator({ group: 3, maxFrames: 100 });
+let keyTicks = 0;
 let keyRes = null;
 let keyBuf = null;
 let lastLoud = 0;
@@ -227,24 +228,25 @@ function tempoTick() {
   }
 }
 
-// ---------------- Key detection ----------------
+// ---------------- Key, chord & tuner ----------------
+// 200 ms FFT frames, merged 3 at a time into harmony frames; key judged over the last ~60 s.
 function keyTick() {
   if (!ctx) return;
   const an = g.keyAn;
   if (!keyBuf || keyBuf.length !== an.frequencyBinCount) keyBuf = new Float32Array(an.frequencyBinCount);
   an.getFloatFrequencyData(keyBuf);
-  const c = chromaFromSpectrum(keyBuf, ctx.sampleRate / an.fftSize);
-  if (!c) return;
-  for (let k = 0; k < 12; k++) chromaAcc[k] = chromaAcc[k] * 0.985 + c[k];
-  const ranked = detectKey(chromaAcc);
-  keyRes = { best: ranked[0], alt: ranked[1] };
+  keyAcc.add(keyBuf, ctx.sampleRate / an.fftSize);
+  if (++keyTicks % 3 === 0 && keyAcc.frames() >= 5) {
+    const ranked = keyAcc.result();
+    keyRes = ranked.length ? { best: ranked[0], alt: ranked[1] } : null;
+  }
 }
 
 function resetAnalysis() {
   onset.t = [];
   onset.v = [];
   tempo = { bpm: 0, conf: 0, hist: [] };
-  chromaAcc = new Float64Array(12);
+  keyAcc.reset();
   keyRes = null;
 }
 
@@ -371,7 +373,9 @@ function spectrumBands(n = 48) {
 
 function getStatus() {
   if (!ctx) return { active: false, build: ENGINE_BUILD, ...recStatus() };
-  const max = Math.max(...chromaAcc) || 1;
+  const chroma = keyAcc.chroma();
+  const max = Math.max(...chroma) || 1;
+  const heard = keyAcc.now(), tun = keyAcc.tuning();
   const now = ctx.currentTime;
   const hasGrid = settings.metro.on || tempo.bpm > 0;
   return {
@@ -382,9 +386,10 @@ function getStatus() {
     bpmConf: tempo.conf,
     metroBpm: effectiveBpm(),
     beat: hasGrid ? Math.floor((now - grid.t0) / grid.period + 0.02) : null,
-    key: keyRes && { name: keyRes.best.name, short: keyRes.best.short, camelot: keyRes.best.camelot, conf: keyRes.best.score },
-    alt: keyRes && { name: keyRes.alt.name, camelot: keyRes.alt.camelot },
-    chroma: Array.from(chromaAcc, (x) => x / max),
+    key: keyRes && { pc: keyRes.best.pc, minor: keyRes.best.minor, name: keyRes.best.name, short: keyRes.best.short, camelot: keyRes.best.camelot, conf: keyRes.best.confidence },
+    alt: keyRes && { name: keyRes.alt.name, short: keyRes.alt.short, camelot: keyRes.alt.camelot },
+    chroma: Array.from(chroma, (x) => x / max),
+    tuner: { note: heard.note, chord: heard.chord, refCents: tun.cents, refConf: tun.conf },
     spectrum: spectrumBands(),
     ...recStatus(),
   };

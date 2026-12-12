@@ -3,114 +3,116 @@
   <head>
     <meta charset="utf-8" />
     <title>LazyMusician</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header>
-      <div class="brand"><span class="logo">◐</span> LazyMusician</div>
-      <button id="power" class="power">Start</button>
+    <header class="top">
+      <div class="brand">LAZYMUSICIAN</div>
+      <button id="power" class="pill solid">Start</button>
     </header>
     <div id="where" class="where">Play music in this tab, then press Start.</div>
     <div id="error" class="error" hidden></div>
 
-    <section class="card readout">
+    <!-- Key & tempo -->
+    <section class="hero">
       <div class="cell">
         <div class="label">Key</div>
         <div class="big" id="key">—</div>
-        <div class="sub" id="keySub">listening…</div>
+        <div class="sub" id="keySub">Listening…</div>
       </div>
       <div class="cell">
         <div class="label">Tempo</div>
-        <div class="big"><span id="bpm">—</span><small> BPM</small></div>
+        <div class="big"><span id="bpm">—</span><small>BPM</small></div>
         <div class="beats" id="beats"></div>
       </div>
       <div class="chroma" id="chroma"></div>
-      <button class="ghost tiny reset" id="redetect" title="Forget what was heard and detect again">↻ Re-detect</button>
+      <button class="link reset" id="redetect" title="Forget what was heard and detect again">Re-detect</button>
     </section>
 
-    <section class="card">
-      <div class="row head">
-        <h2>Pitch &amp; Speed</h2>
-        <button class="ghost tiny" id="psReset">Reset</button>
+    <section class="sec">
+      <div class="sec-head"><span class="num">01</span><h2>Tuner</h2></div>
+      <div class="tuner">
+        <div class="tnote"><span id="tNote">—</span><sub id="tOct"></sub></div>
+        <div class="tinfo">
+          <div class="thz" id="tHz">— Hz</div>
+          <div class="needle"><b></b><i id="tNeedle"></i></div>
+          <div class="tcents" id="tCents">Waiting for sound</div>
+        </div>
       </div>
-      <div class="row metro">
+      <div class="kv"><span>Chord now</span><b id="tChord">—</b></div>
+      <div class="kv"><span>Song tuning</span><b id="tRef">—</b><button class="pill" id="tRetune" disabled>Retune to A440</button></div>
+      <p class="hint">Tune your guitar to the note shown, or press Retune to bring the song to standard A440 tuning.</p>
+    </section>
+
+    <section class="sec">
+      <div class="sec-head"><span class="num">02</span><h2>Pitch &amp; Speed</h2><button class="link" id="psReset">Reset</button></div>
+      <div class="stepper">
         <span class="lbl">Transpose</span>
-        <button class="ghost" id="semiDown">−</button>
-        <div class="metroBpm"><span id="semi">0</span><small id="newKey">semitones</small></div>
-        <button class="ghost" id="semiUp">+</button>
+        <button class="pill sq" id="semiDown">−</button>
+        <div class="val"><span id="semi">0</span><small id="newKey">semitones</small></div>
+        <button class="pill sq" id="semiUp">+</button>
       </div>
-      <div class="row slider"><span>Fine tune</span><input type="range" id="cents" min="-50" max="50" step="1" /><output id="centsOut"></output></div>
-      <div class="row slider"><span>Speed</span><input type="range" id="speed" min="0.25" max="2" step="0.05" /><output id="speedOut"></output></div>
-      <div class="row chips left" id="speedChips"></div>
-      <p class="hint" id="speedHint">Speed keeps the pitch. It controls the video/audio player in this tab.</p>
+      <div class="slider"><span>Fine tune</span><input type="range" id="cents" min="-50" max="50" step="1" /><output id="centsOut"></output></div>
+      <div class="slider"><span>Speed</span><input type="range" id="speed" min="0.25" max="2" step="0.05" /><output id="speedOut"></output></div>
+      <div class="chips" id="speedChips"></div>
+      <p class="hint" id="speedHint">Speed keeps the pitch. It controls the video or audio player in this tab.</p>
     </section>
 
-    <section class="card">
-      <div class="row head">
-        <h2>Stems</h2>
-        <div class="chips" id="stemPresets"></div>
-      </div>
+    <section class="sec">
+      <div class="sec-head"><span class="num">03</span><h2>Stems</h2></div>
+      <div class="chips" id="stemPresets"></div>
       <div id="stems"></div>
-      <p class="hint">Real-time frequency + stereo-field split, not AI separation — works best on studio mixes with centred vocals.</p>
+      <p class="hint">A frequency and stereo split, not AI separation. Works best on studio mixes with the vocal in the centre.</p>
     </section>
 
-    <section class="card">
-      <div class="row head">
-        <h2>Record &amp; Export</h2>
-        <button class="rec" id="recBtn">● Record</button>
-      </div>
-      <button class="instant" id="instantBtn">⚡ Instant export from a song file<small>No waiting: master + stems in seconds</small></button>
-      <div class="or">or record what's playing in this tab (real time):</div>
-      <div class="chips left" id="recPick"></div>
-      <div class="row">
-        <label class="check"><input type="checkbox" id="recRestart" /> Restart song &amp; stop at the end</label>
-      </div>
-      <div class="row">
-        <label class="check"><input type="checkbox" id="recAutosave" /> Save files automatically when done</label>
-      </div>
+    <section class="sec">
+      <div class="sec-head"><span class="num">04</span><h2>Export</h2></div>
+      <button class="big-btn" id="instantBtn">Instant export from a song file<small>Master and stems in seconds. No waiting.</small></button>
+      <div class="or">Or record what is playing in this tab, in real time:</div>
+      <div class="chips" id="recPick"></div>
+      <label class="check"><input type="checkbox" id="recRestart" /> Restart the song and stop at the end</label>
+      <label class="check"><input type="checkbox" id="recAutosave" /> Save files automatically when done</label>
+      <button class="pill rec" id="recBtn">● Record</button>
       <div class="recLive" id="recLive" hidden></div>
       <div id="takes"></div>
-      <p class="hint">Records in real time while the song plays, then saves WAV files. <b>Master</b> is exactly what you hear (your stems, EQ, pitch and speed, without the metronome). <b>Stems</b> are saved raw at full volume. Takes are kept until you close the browser.</p>
+      <p class="hint"><b>Master</b> is exactly what you hear, without the metronome. <b>Stems</b> are saved raw at full volume. Takes are kept until you close the browser.</p>
     </section>
 
-    <section class="card">
-      <div class="row head">
-        <h2>Metronome</h2>
-        <label class="switch"><input type="checkbox" id="metroOn" /><span></span></label>
-      </div>
-      <div class="row metro">
-        <button class="ghost" id="bpmDown">−</button>
-        <div class="metroBpm"><span id="metroBpm">120</span><small id="metroMode">manual</small></div>
-        <button class="ghost" id="bpmUp">+</button>
-        <button class="ghost" id="half">½</button>
-        <button class="ghost" id="double">×2</button>
-        <button class="accent" id="tap">TAP</button>
+    <section class="sec">
+      <div class="sec-head"><span class="num">05</span><h2>Metronome</h2><label class="switch"><input type="checkbox" id="metroOn" /><span></span></label></div>
+      <div class="stepper">
+        <button class="pill sq" id="bpmDown">−</button>
+        <div class="val"><span id="metroBpm">120</span><small id="metroMode">manual</small></div>
+        <button class="pill sq" id="bpmUp">+</button>
+        <button class="pill sq" id="half">½</button>
+        <button class="pill sq" id="double">×2</button>
+        <button class="pill solid" id="tap">Tap</button>
       </div>
       <div class="row">
-        <label class="check"><input type="checkbox" id="metroAuto" /> Follow song</label>
-        <label class="check">Beats
+        <label class="check"><input type="checkbox" id="metroAuto" /> Follow the song</label>
+        <label class="check">Beats per bar
           <select id="metroBeats">
-            <option value="1">—</option><option>2</option><option>3</option><option selected>4</option><option>6</option>
+            <option value="1">None</option><option>2</option><option>3</option><option selected>4</option><option>6</option>
           </select>
         </label>
       </div>
-      <div class="row slider"><span>Click vol</span><input type="range" id="metroVol" min="0" max="1.5" step="0.01" /></div>
+      <div class="slider"><span>Click volume</span><input type="range" id="metroVol" min="0" max="1.5" step="0.01" /></div>
     </section>
 
-    <section class="card">
-      <div class="row head">
-        <h2>Equalizer</h2>
-        <select id="eqPreset"></select>
-        <label class="switch"><input type="checkbox" id="eqOn" /><span></span></label>
-      </div>
+    <section class="sec">
+      <div class="sec-head"><span class="num">06</span><h2>Equalizer</h2><select id="eqPreset"></select><label class="switch"><input type="checkbox" id="eqOn" /><span></span></label></div>
       <div class="eqwrap">
         <canvas id="spec" width="680" height="220"></canvas>
         <div class="eq" id="eq"></div>
       </div>
     </section>
 
-    <section class="card">
-      <div class="row slider"><span>Master</span><input type="range" id="master" min="0" max="2" step="0.01" /><output id="masterOut"></output></div>
+    <section class="sec last">
+      <div class="sec-head"><span class="num">07</span><h2>Volume</h2></div>
+      <div class="slider"><span>Master</span><input type="range" id="master" min="0" max="2" step="0.01" /><output id="masterOut"></output></div>
     </section>
 
     <script src="popup.js"></script>
