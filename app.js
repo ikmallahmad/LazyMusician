@@ -1,10 +1,12 @@
 const $ = (s) => document.querySelector(s);
 
+// Side-panel app: navigation, dashboard and one page per tool. Talks to the audio engine
+// (offscreen.js) by message; the engine keeps running when the panel is closed.
 const STEMS = [
-  { k: 'vocals', name: 'Vocals', sub: 'centre · 200 Hz–5 kHz' },
-  { k: 'inst', name: 'Guitar / Keys', sub: 'stereo sides · 200 Hz–5 kHz' },
-  { k: 'bass', name: 'Bass & Kick', sub: 'below 200 Hz' },
-  { k: 'high', name: 'Cymbals & Air', sub: 'above 5 kHz' },
+  { k: 'vocals', name: 'Vocals', sub: 'lead and backing voices' },
+  { k: 'drums', name: 'Drums', sub: 'kick, snare, hats, percussion' },
+  { k: 'bass', name: 'Bass', sub: 'bass guitar or synth bass' },
+  { k: 'inst', name: 'Other', sub: 'guitars, keys, strings, pads' },
 ];
 const STEM_KEYS = STEMS.map((s) => s.k);
 const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -18,18 +20,22 @@ const EQ_PRESETS = {
   Loudness: [5, 4, 2, 0, -1, -1, 0, 2, 4, 5],
   Treble: [0, 0, 0, 0, 0, 0, 2, 4, 5, 6],
 };
+// Practice presets, named for what a musician wants to do
+const full = () => ({ vocals: 1, drums: 1, bass: 1, inst: 1 });
 const STEM_PRESETS = {
-  'All': () => ({ stems: { vocals: 1, inst: 1, bass: 1, high: 1 }, mute: off(), solo: off() }),
-  'Karaoke': () => ({ stems: { vocals: 0, inst: 1, bass: 1, high: 1 }, mute: off(), solo: off() }),
-  'No bass': () => ({ stems: { vocals: 1, inst: 1, bass: 0, high: 1 }, mute: off(), solo: off() }),
-  'Vocals only': () => ({ mute: off(), solo: { ...off(), vocals: true } }),
-  'Bass only': () => ({ mute: off(), solo: { ...off(), bass: true } }),
+  'Full mix': () => ({ stems: full(), mute: off(), solo: off() }),
+  'Karaoke': () => ({ stems: { ...full(), vocals: 0 }, mute: off(), solo: off() }),
+  'Vocals only': () => ({ stems: full(), mute: off(), solo: { ...off(), vocals: true }, isolation: Math.max(S.isolation, 0.8) }),
+  'Drumless': () => ({ stems: { ...full(), drums: 0 }, mute: off(), solo: off() }),
+  'Bassless': () => ({ stems: { ...full(), bass: 0 }, mute: off(), solo: off() }),
+  'Rhythm section': () => ({ stems: full(), mute: off(), solo: { ...off(), drums: true, bass: true } }),
 };
-function off() { return { vocals: false, inst: false, bass: false, high: false }; }
+function off() { return { vocals: false, drums: false, bass: false, inst: false }; }
 
 const DEFAULTS = {
   master: 1,
-  stems: { vocals: 1, inst: 1, bass: 1, high: 1 },
+  stems: full(),
+  isolation: 0.6,
   mute: off(),
   solo: off(),
   eqOn: true,
@@ -38,14 +44,14 @@ const DEFAULTS = {
   metro: { on: false, auto: true, bpm: 120, mult: 1, vol: 0.6, beats: 4 },
   pitch: { semi: 0, cents: 0 },
   speed: 1,
-  rec: { master: true, vocals: false, inst: false, bass: false, high: false, restart: true, autosave: true },
+  rec: { master: true, vocals: false, drums: false, bass: false, inst: false, restart: true, autosave: true },
 };
 const REC_TRACKS = [
   { k: 'master', name: 'Master' },
   { k: 'vocals', name: 'Vocals' },
-  { k: 'inst', name: 'Guitar/Keys' },
+  { k: 'drums', name: 'Drums' },
   { k: 'bass', name: 'Bass' },
-  { k: 'high', name: 'Cymbals' },
+  { k: 'inst', name: 'Other' },
 ];
 const SPEED_CHIPS = [0.5, 0.75, 0.9, 1, 1.25, 1.5];
 
@@ -56,7 +62,7 @@ let engineUp = false;
 let lastStatus = null;
 
 // Must match ENGINE_BUILD in offscreen.js.
-const ENGINE_BUILD = 4;
+const ENGINE_BUILD = 5;
 
 // ---------------- messaging ----------------
 async function send(msg) {
@@ -135,7 +141,9 @@ async function startCapture() {
       /chrome:\/\/|Chrome pages|webstore/i.test(m)
         ? 'Chrome does not allow capturing this page. Open a normal website (YouTube, Spotify Web, SoundCloud…).'
         : /active stream/i.test(m)
-        ? 'This tab is already being captured. Close and reopen the popup.'
+        ? 'This tab is already being captured. Press Stop, then Start again.'
+        : /not been invoked|activeTab/i.test(m)
+        ? 'Chrome needs one click on the LazyMusician icon in the toolbar while you are on this tab. Click it, then press Start.'
         : m
     );
   }
@@ -377,7 +385,6 @@ function buildRecord() {
   pick.appendChild(allStems);
   $('#recRestart').onchange = (e) => { S.rec.restart = e.target.checked; commit(); };
   $('#recAutosave').onchange = (e) => { S.rec.autosave = e.target.checked; commit(); };
-  $('#instantBtn').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('export.html') });
 
   $('#recBtn').onclick = async () => {
     showError('');
@@ -489,10 +496,13 @@ function renderState() {
   $('#metroVol').value = S.metro.vol;
   $('#master').value = S.master;
   $('#masterOut').textContent = Math.round(S.master * 100) + '%';
+  $('#isolation').value = S.isolation;
+  $('#isolationOut').textContent = S.isolation < 0.35 ? 'Natural' : S.isolation < 0.75 ? 'Balanced' : 'Strong';
   renderMetroBpm();
   renderBeats(null);
   renderPitch();
   renderRecordPick();
+  renderDash();
 }
 
 function renderMetroBpm() {
@@ -510,10 +520,11 @@ function renderMetroBpm() {
 function renderWhere(st) {
   const el = $('#where');
   const p = $('#power');
+  $('#liveDot').className = st && st.tab ? (st.tab.id === tab.id ? 'live' : 'other') : '';
   if (st && st.tab && st.tab.id === tab.id) {
     live = true;
     el.innerHTML = '';
-    el.append('● Live on ');
+    el.append('Live on ');
     const b = document.createElement('b'); b.textContent = tab.title || 'this tab'; el.append(b);
     p.textContent = 'Stop'; p.classList.add('live');
   } else if (st && st.tab) {
@@ -569,6 +580,7 @@ function renderStatus(st) {
     b.classList.toggle('root', i === rootPc);
   });
   renderTuner(st.tuner);
+  renderDashLive(st);
   renderBeats(st.tab && st.tab.id === tab.id ? st.beat : null);
   renderMetroBpm();
   renderPitch();
@@ -647,6 +659,9 @@ function drawSpectrum(bands) {
   buildChroma();
   buildPitch();
   buildRecord();
+  buildDash();
+  buildRouter();
+  $('#isolation').oninput = (e) => { S.isolation = +e.target.value; commit(); };
   $('#master').oninput = (e) => { S.master = +e.target.value; commit(); };
   $('#power').onclick = toggle;
   $('#redetect').onclick = () => send({ type: 'reset' });
@@ -665,9 +680,131 @@ function drawSpectrum(bands) {
     showError('LazyMusician was updated, so its audio engine restarted. Press Start or Record again.');
   }
   engineUp = await offscreenExists();
+  followActiveTab();
   const poll = async () => {
     if (engineUp) renderStatus(await send({ type: 'status' }));
     setTimeout(poll, 50);
   };
   poll();
 })();
+
+// ---------------- Side panel: follow the tab you are looking at ----------------
+function followActiveTab() {
+  const refresh = async () => {
+    const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!t || (tab && t.id === tab.id && t.title === tab.title)) return;
+    tab = t;
+    renderWhere(lastStatus && lastStatus.active ? lastStatus : null);
+  };
+  chrome.tabs.onActivated.addListener(refresh);
+  chrome.tabs.onUpdated.addListener((id, info) => { if (tab && id === tab.id && info.title) refresh(); });
+  chrome.windows.onFocusChanged.addListener(refresh);
+  // The toolbar icon was clicked on a tab: Chrome now allows capturing it, so start right away.
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m.target !== 'panel' || m.type !== 'invoked') return;
+    refresh().then(() => { if (tab && tab.id === m.tabId && !live && tab.audible) startCapture(); });
+  });
+}
+
+// ---------------- Navigation ----------------
+const PAGE_TITLES = { dashboard: 'Dashboard', stems: 'Stems', tuner: 'Tuner', pitch: 'Pitch & Speed', metronome: 'Metronome', eq: 'Equalizer', export: 'Export' };
+function go(page, sub) {
+  if (!PAGE_TITLES[page]) page = 'dashboard';
+  document.querySelectorAll('.page').forEach((p) => (p.hidden = p.dataset.page !== page));
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.page === page));
+  $('#pageTitle').textContent = PAGE_TITLES[page];
+  if (page === 'export') expTab(sub || currentExpTab);
+  if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
+  chrome.storage.local.set({ lastPage: page });
+  document.querySelector('.main').scrollTop = 0;
+}
+let currentExpTab = 'instant';
+function expTab(t) {
+  currentExpTab = t;
+  document.querySelectorAll('#expTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tabpane').forEach((p) => (p.hidden = p.dataset.tab !== t));
+  const f = $('#exportFrame');
+  if (t === 'instant' && f.getAttribute('src') === 'about:blank') f.src = 'export.html?embed=1';
+}
+function buildRouter() {
+  document.querySelectorAll('#nav button').forEach((b) => (b.onclick = () => go(b.dataset.page)));
+  document.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', (e) => {
+    if (el.classList.contains('link-card') && e.target.closest('button')) return;
+    go(el.dataset.go, el.dataset.tab);
+  }));
+  document.querySelectorAll('#expTabs button').forEach((b) => (b.onclick = () => expTab(b.dataset.tab)));
+  // the embedded export page tells us its height so it never needs its own scrollbar
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.lmExportHeight) $('#exportFrame').style.height = e.data.lmExportHeight + 'px';
+  });
+  const fromHash = location.hash.slice(1);
+  if (PAGE_TITLES[fromHash]) go(fromHash);
+  else chrome.storage.local.get('lastPage').then((r) => go(r.lastPage || 'dashboard'));
+}
+
+// ---------------- Dashboard ----------------
+function buildDash() {
+  const presets = $('#dPresets');
+  for (const name of Object.keys(STEM_PRESETS)) {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.textContent = name;
+    b.onclick = () => { Object.assign(S, STEM_PRESETS[name]()); commit(); };
+    presets.appendChild(b);
+  }
+  const wrap = $('#dStems');
+  for (const st of STEMS) {
+    const d = document.createElement('div');
+    d.className = 'dstem';
+    d.dataset.k = st.k;
+    d.innerHTML = `<output></output><input type="range" min="0" max="1.5" step="0.01" aria-label="${st.name} volume" />
+      <b>${st.name}</b><div class="ms"><button class="pill m" title="Mute">M</button><button class="pill s" title="Solo">S</button></div>`;
+    const r = d.querySelector('input'), [m, so] = d.querySelectorAll('button');
+    r.oninput = () => { S.stems[st.k] = +r.value; commit(); };
+    r.ondblclick = () => { S.stems[st.k] = 1; commit(); };
+    m.onclick = () => { S.mute[st.k] = !S.mute[st.k]; commit(); };
+    so.onclick = () => { S.solo[st.k] = !S.solo[st.k]; commit(); };
+    wrap.appendChild(d);
+  }
+  const sp = $('#dSpeed');
+  for (const v of [0.5, 0.75, 1, 1.25]) {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.dataset.v = v;
+    b.textContent = v + '×';
+    b.onclick = () => { S.speed = v; commit(); applySpeed(); };
+    sp.appendChild(b);
+  }
+  $('#dSemiDown').onclick = () => $('#semiDown').click();
+  $('#dSemiUp').onclick = () => $('#semiUp').click();
+  $('#dMetro').onchange = (e) => { S.metro.on = e.target.checked; commit(); };
+  $('#dRec').onclick = () => $('#recBtn').click();
+}
+
+function renderDash() {
+  const anySolo = STEM_KEYS.some((x) => S.solo[x]);
+  document.querySelectorAll('.dstem').forEach((d) => {
+    const k = d.dataset.k;
+    d.querySelector('input').value = S.stems[k];
+    d.querySelector('output').textContent = Math.round(S.stems[k] * 100) + '%';
+    d.querySelector('.m').classList.toggle('on', S.mute[k]);
+    d.querySelector('.s').classList.toggle('on', S.solo[k]);
+    d.classList.toggle('off', S.mute[k] || (anySolo && !S.solo[k]) || S.stems[k] === 0);
+  });
+  const semi = S.pitch.semi;
+  $('#dSemi').textContent = (semi > 0 ? '+' : '') + semi;
+  document.querySelectorAll('#dSpeed button').forEach((b) => b.classList.toggle('on', +b.dataset.v === S.speed));
+  $('#dMetro').checked = S.metro.on;
+}
+
+function renderDashLive(st) {
+  $('#dNote').textContent = $('#tNote').textContent;
+  $('#dHz').textContent = $('#tHz').textContent;
+  $('#dCents').textContent = $('#tCents').textContent;
+  $('#dCents').classList.toggle('ok', $('#tCents').classList.contains('ok'));
+  $('#dChord').textContent = $('#tChord').textContent;
+  const r = st && st.rec;
+  $('#dRec').textContent = r ? '■ Stop recording' : '● Record this tab';
+  $('#dRec').classList.toggle('on', !!r);
+  $('#dRecInfo').textContent = r ? $('#recLive').textContent : '';
+}

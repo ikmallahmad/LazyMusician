@@ -2,13 +2,25 @@
   "manifest_version": 3,
   "name": "LazyMusician – EQ, Stems, Key & BPM",
   "short_name": "LazyMusician",
-  "version": "0.4.1",
-  "description": "Live EQ, stem mixing (vocals / guitar / bass / cymbals), key & BPM detection and a synced metronome for any tab playing audio.",
+  "version": "0.5.0",
+  "description": "Live stem separation (vocals / drums / bass / other), tuner, key & BPM, pitch & speed, EQ, metronome and instant export for any tab playing audio. Opens as a side panel.",
   "minimum_chrome_version": "116",
-  "permissions": ["tabCapture", "offscreen", "storage", "activeTab", "scripting", "downloads"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "storage",
+    "activeTab",
+    "scripting",
+    "downloads",
+    "sidePanel"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "LazyMusician"
+    "default_title": "Open LazyMusician"
+  },
+  "side_panel": {
+    "default_path": "app.html"
   }
 }

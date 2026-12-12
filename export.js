@@ -1,25 +1,34 @@
 // Instant export: decode a song file and render the master + stems with an OfflineAudioContext,
 // which runs much faster than real time. Uses the same mixing graph as live mode (graph.js).
 const $ = (s) => document.querySelector(s);
+
+// Inside the side panel's Export page: hide the page header and report our height to the parent.
+if (new URLSearchParams(location.search).has('embed')) {
+  document.documentElement.classList.add('embed');
+  const report = () => parent.postMessage({ lmExportHeight: document.documentElement.scrollHeight }, '*');
+  new ResizeObserver(report).observe(document.documentElement);
+  addEventListener('load', report);
+}
 const { createKeyAccumulator, detectTempo } = self.StemAnalysis;
 
 const TRACKS = [
   { k: 'master', label: 'Master', name: 'Master' },
   { k: 'vocals', label: 'Vocals', name: 'Vocals' },
-  { k: 'inst', label: 'Guitar-Keys', name: 'Guitar/Keys' },
+  { k: 'drums', label: 'Drums', name: 'Drums' },
   { k: 'bass', label: 'Bass', name: 'Bass' },
-  { k: 'high', label: 'Cymbals-Air', name: 'Cymbals' },
+  { k: 'inst', label: 'Other', name: 'Other' },
 ];
 const DEFAULTS = {
   master: 1,
-  stems: { vocals: 1, inst: 1, bass: 1, high: 1 },
-  mute: { vocals: false, inst: false, bass: false, high: false },
-  solo: { vocals: false, inst: false, bass: false, high: false },
+  stems: { vocals: 1, drums: 1, bass: 1, inst: 1 },
+  mute: { vocals: false, drums: false, bass: false, inst: false },
+  solo: { vocals: false, drums: false, bass: false, inst: false },
+  isolation: 0.6,
   eqOn: true,
   eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   pitch: { semi: 0, cents: 0 },
   speed: 1,
-  rec: { master: true, vocals: false, inst: false, bass: false, high: false, autosave: true },
+  rec: { master: true, vocals: false, drums: false, bass: false, inst: false, autosave: true },
   exp: { useMix: true, stemsFx: false },
 };
 const FLAT = { ...DEFAULTS, eqOn: false };
@@ -82,44 +91,63 @@ async function decode(file) {
 }
 
 /** Render one track. Returns an AudioBuffer. */
-async function renderTrack(buffer, key, onProgress) {
-  const isMaster = key === 'master';
-  const fx = isMaster ? S.exp.useMix : S.exp.stemsFx;
+// Settings for one exported track: playback speed and pitch-shifter ratio.
+function trackFx(key) {
+  const fx = key === 'master' ? S.exp.useMix : S.exp.stemsFx;
   const speed = fx ? S.speed || 1 : 1;
   const pitch = fx ? LMGraph.pitchRatio(S) : 1;
+  return { speed, ratio: pitch / speed }; // playbackRate changes speed AND pitch; the shifter undoes the pitch part
+}
+
+/**
+ * Render several tracks that share the same speed/pitch in ONE pass, so the song is separated once.
+ * Each track goes to its own pair of channels of a multichannel OfflineAudioContext.
+ * @returns {Object<string, AudioBuffer>} key → stereo buffer
+ */
+async function renderGroup(buffer, keys, { speed, ratio }, onProgress) {
   const sr = buffer.sampleRate;
-  const length = Math.ceil(buffer.length / speed) + Math.round(sr * 0.1);
-  const ctx = new OfflineAudioContext(2, length, sr);
-  await ctx.audioWorklet.addModule('worklet.js');
+  const outLen = Math.ceil(buffer.length / speed) + Math.round(sr * 0.1);
+  const ctx = new OfflineAudioContext(2 * keys.length, outLen + 4096, sr); // + room for the separator's delay
+  await LMGraph.loadWorklets(ctx);
 
   const src = ctx.createBufferSource();
   src.buffer = buffer;
-  src.playbackRate.value = speed; // changes speed AND pitch; the pitch shifter undoes the pitch part
-  const g = LMGraph.buildMixGraph(ctx, src);
-  const ratio = pitch / speed;
+  src.playbackRate.value = speed;
+  const g = LMGraph.buildMixGraph(ctx, src, { strength: S.isolation });
+  const mixSettings = keys.includes('master') && S.exp.useMix ? S : { ...FLAT, isolation: S.isolation };
+  LMGraph.applyMix(ctx, g, mixSettings, { smooth: false, ratioOverride: ratio });
 
-  if (isMaster) {
-    LMGraph.applyMix(ctx, g, S.exp.useMix ? S : FLAT, { smooth: false, ratioOverride: ratio });
-    g.master.connect(ctx.destination);
-  } else {
-    LMGraph.applyMix(ctx, g, FLAT, { smooth: false });
+  const merge = ctx.createChannelMerger(2 * keys.length);
+  keys.forEach((key, i) => {
     let out = g.taps[key];
-    if (Math.abs(ratio - 1) > 1e-4) {
+    if (key !== 'master' && Math.abs(ratio - 1) > 1e-4) {
       const ps = new AudioWorkletNode(ctx, 'pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       ps.parameters.get('ratio').setValueAtTime(ratio, 0);
       out.connect(ps);
       out = ps;
     }
-    out.connect(ctx.destination);
-  }
+    const split = ctx.createChannelSplitter(2);
+    out.connect(split);
+    split.connect(merge, 0, 2 * i);
+    split.connect(merge, 1, 2 * i + 1);
+  });
+  merge.connect(ctx.destination);
   src.start(0);
 
-  const steps = 20;
+  const steps = 20, length = ctx.length;
   for (let i = 1; i < steps; i++) {
     const t = (Math.floor((length * i) / steps / 128) * 128) / sr;
     ctx.suspend(t).then(() => { onProgress(i / steps); ctx.resume(); });
   }
-  return ctx.startRendering();
+  const out = await ctx.startRendering();
+  // drop the separator's delay so every file starts exactly with the song
+  const skip = Math.round(g.latency * sr), res = {};
+  keys.forEach((key, i) => {
+    const b = new AudioBuffer({ numberOfChannels: 2, length: outLen, sampleRate: sr });
+    for (let c = 0; c < 2; c++) b.copyToChannel(out.getChannelData(2 * i + c).subarray(skip, skip + outLen), c);
+    res[key] = b;
+  });
+  return res;
 }
 
 function wavBlob(buf) {
@@ -245,15 +273,28 @@ async function runJob(file, el) {
       [a.key && `Key ${a.key.name} (${a.key.camelot})`, a.bpm && `${Math.round(a.bpm)} BPM`, a.tuning != null && (Math.abs(a.tuning) < 3 ? 'Tuned to A440' : `Tuned A = ${(440 * Math.pow(2, a.tuning / 1200)).toFixed(1)} Hz`)].filter(Boolean).join(' · ');
 
     const name = baseName(file);
-    const results = [];
-    for (let i = 0; i < which.length; i++) {
-      const t = which[i];
-      status.textContent = `Exporting ${t.name} (${i + 1}/${which.length})…`;
-      const out = await renderTrack(buffer, t.k, (p) => { bar.style.width = ((i + p) / which.length) * 100 + '%'; });
-      const blob = wavBlob(out);
-      results.push({ label: t.label, url: URL.createObjectURL(blob), bytes: blob.size });
-      bar.style.width = ((i + 1) / which.length) * 100 + '%';
+    // group tracks that share speed/pitch, so the song is separated once per group (usually once)
+    const groups = new Map();
+    for (const t of which) {
+      const fx = trackFx(t.k), id = fx.speed + '|' + fx.ratio.toFixed(6);
+      if (!groups.has(id)) groups.set(id, { fx, keys: [] });
+      groups.get(id).keys.push(t.k);
     }
+    const rendered = {};
+    let gi = 0;
+    for (const { fx, keys } of groups.values()) {
+      status.textContent = `Separating and rendering${groups.size > 1 ? ` (pass ${gi + 1}/${groups.size})` : ''}…`;
+      const n = gi;
+      Object.assign(rendered, await renderGroup(buffer, keys, fx, (p) => { bar.style.width = ((n + p) / groups.size) * 100 + '%'; }));
+      gi++;
+    }
+    status.textContent = 'Writing files…';
+    await new Promise((r) => setTimeout(r, 0));
+    const results = which.map((t) => {
+      const blob = wavBlob(rendered[t.k]);
+      return { label: t.label, url: URL.createObjectURL(blob), bytes: blob.size };
+    });
+    bar.style.width = '100%';
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     status.textContent = `Done in ${secs} s` + (S.rec.autosave !== false ? ' · saved to Downloads/LazyMusician' : '');
 

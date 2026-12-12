@@ -10,7 +10,7 @@ const { createKeyAccumulator, detectTempo, median } = self.StemAnalysis;
 
 // Bump together with ENGINE_BUILD in popup.js whenever the popup<->engine messages change.
 // The popup restarts an engine whose build doesn't match (e.g. files updated without a reload).
-const ENGINE_BUILD = 4;
+const ENGINE_BUILD = 5;
 const ONSET_SECONDS = 10;
 
 let ctx = null;
@@ -93,7 +93,7 @@ async function start(streamId, s, tab) {
     video: false,
   });
   ctx = new AudioContext({ latencyHint: 'interactive' });
-  await ctx.audioWorklet.addModule('worklet.js');
+  await LMGraph.loadWorklets(ctx);
   build();
   resetAnalysis();
   apply(s);
@@ -223,7 +223,7 @@ function tempoTick() {
   if (settings && settings.metro.auto) {
     const N = onset.t.length;
     const beatTime = onset.t[N - 1 - r.phaseFrames];
-    if (beatTime !== undefined) grid.t0 = beatTime;
+    if (beatTime !== undefined) grid.t0 = beatTime + (g.latency || 0); // music is heard after the separator's delay
     grid.period = 60 / effectiveBpm();
   }
 }
@@ -252,7 +252,7 @@ function resetAnalysis() {
 
 // ---------------- Record & export ----------------
 // Records in real time (the tab only plays at normal speed), then builds one WAV per track.
-const REC_LABELS = { master: 'Master', vocals: 'Vocals', inst: 'Guitar-Keys', bass: 'Bass', high: 'Cymbals-Air' };
+const REC_LABELS = { master: 'Master', vocals: 'Vocals', drums: 'Drums', bass: 'Bass', inst: 'Other' };
 const MAX_REC_MS = 20 * 60 * 1000;
 let rec = null;
 let takes = [];

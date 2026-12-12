@@ -187,3 +187,24 @@ class RecorderProcessor extends AudioWorkletProcessor {
 }
 
 registerProcessor('recorder', RecorderProcessor);
+
+// ---------------------------------------------------------------------------
+// Stem separator: one stereo input → 4 stereo outputs (vocals, drums, bass, other).
+// The DSP lives in separator.js (loaded into this scope first), shared with the Node tests.
+class SeparatorProcessor extends AudioWorkletProcessor {
+  constructor(opts) {
+    super();
+    const o = (opts && opts.processorOptions) || {};
+    this.sep = new globalThis.StemSeparator(sampleRate, o.strength ?? 0.6);
+    this.port.onmessage = (e) => { if (e.data && typeof e.data.strength === 'number') this.sep.setStrength(e.data.strength); };
+    this.zero = new Float32Array(128);
+  }
+  process(inputs, outputs) {
+    const inp = inputs[0];
+    const L = inp && inp[0] ? inp[0] : this.zero;
+    const R = inp && inp[1] ? inp[1] : L;
+    this.sep.process(L, R, outputs);
+    return true;
+  }
+}
+registerProcessor('separator', SeparatorProcessor);
