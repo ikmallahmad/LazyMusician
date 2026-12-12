@@ -1,11 +1,7 @@
 // LazyMusician audio engine. Lives in an offscreen document so processing continues after the popup closes.
 //
 // Graph:
-//   tab stream ─┬─► [LP 200]  ─► bass gain ───────────────┐
-//               ├─► [BP 200–5k] ─► M/S ─► vocals (mid) ───┤
-//               │                     └─► guitar/keys (side)┤─► 10-band EQ ─► master ─► speakers
-//               ├─► [HP 5k]   ─► cymbals/air gain ────────┘   (EQ ─► pitch shifter ─► master)
-//                                                                              master ─► spectrum analyser
+//   tab stream ─┬─► mixing graph (graph.js: stems, EQ, pitch) ─► master ─► speakers + spectrum analyser
 //               ├─► key analyser (FFT 16384)
 //               └─► onset worklet (BPM / beat phase)
 //   metronome clicks ─► metro gain ─► speakers (not affected by EQ)
@@ -15,9 +11,6 @@ const { detectKey, chromaFromSpectrum, detectTempo, median } = self.StemAnalysis
 // Bump together with ENGINE_BUILD in popup.js whenever the popup<->engine messages change.
 // The popup restarts an engine whose build doesn't match (e.g. files updated without a reload).
 const ENGINE_BUILD = 3;
-const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-const X_LOW = 200;
-const X_HIGH = 5000;
 const ONSET_SECONDS = 10;
 
 let ctx = null;
@@ -127,23 +120,6 @@ function stop() {
 function build() {
   const src = ctx.createMediaStreamSource(stream);
 
-  const filt = (type, f) => {
-    const b = ctx.createBiquadFilter();
-    b.type = type;
-    b.frequency.value = f;
-    b.Q.value = Math.SQRT1_2;
-    return b;
-  };
-  const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n; };
-  const mono = (gain = 1) => {
-    const n = ctx.createGain();
-    n.channelCount = 1;
-    n.channelCountMode = 'explicit';
-    n.channelInterpretation = 'discrete';
-    n.gain.value = gain;
-    return n;
-  };
-
   // --- Analysis taps (pre-processing, so detection ignores your mix) ---
   g.keyAn = ctx.createAnalyser();
   g.keyAn.fftSize = 16384;
@@ -157,76 +133,9 @@ function build() {
   g.sink.connect(ctx.destination);
   src.connect(g.onset).connect(g.sink);
 
-  // --- Band split (Linkwitz-Riley style 24 dB/oct crossovers) ---
-  const low = chain(filt('lowpass', X_LOW), filt('lowpass', X_LOW));
-  const mid = chain(filt('highpass', X_LOW), filt('highpass', X_LOW), filt('lowpass', X_HIGH), filt('lowpass', X_HIGH));
-  const high = chain(filt('highpass', X_HIGH), filt('highpass', X_HIGH));
-  src.connect(low[0]);
-  src.connect(mid[0]);
-  src.connect(high[0]);
-
-  g.bass = ctx.createGain();
-  g.high = ctx.createGain();
-  low[low.length - 1].connect(g.bass);
-  high[high.length - 1].connect(g.high);
-
-  // --- Mid band → Mid/Side: centre (vocals) vs stereo sides (guitars, keys, pads) ---
-  const split = ctx.createChannelSplitter(2);
-  mid[mid.length - 1].connect(split);
-  const hL = mono(0.5), hR = mono(0.5), nR = mono(-0.5);
-  split.connect(hL, 0);
-  split.connect(hR, 1);
-  split.connect(nR, 1);
-  g.vocals = mono();
-  g.inst = mono();
-  hL.connect(g.vocals); hR.connect(g.vocals); // M = (L+R)/2
-  hL.connect(g.inst); nR.connect(g.inst);     // S = (L-R)/2
-  const outL = mono(), outR = mono(), inv = mono(-1);
-  g.vocals.connect(outL); g.vocals.connect(outR);  // L = M+S
-  g.inst.connect(outL); g.inst.connect(inv); inv.connect(outR); // R = M-S
-  const merge = ctx.createChannelMerger(2);
-  outL.connect(merge, 0, 0);
-  outR.connect(merge, 0, 1);
-
-  // Raw stereo stem taps for export (before your stem volumes, EQ and pitch).
-  const rawM = mono(), rawS = mono(), rawSinv = mono(-1);
-  hL.connect(rawM); hR.connect(rawM);
-  hL.connect(rawS); nR.connect(rawS); rawS.connect(rawSinv);
-  const vocStereo = ctx.createChannelMerger(2);
-  rawM.connect(vocStereo, 0, 0); rawM.connect(vocStereo, 0, 1);
-  const instStereo = ctx.createChannelMerger(2);
-  rawS.connect(instStereo, 0, 0); rawSinv.connect(instStereo, 0, 1);
-  g.taps = {
-    bass: low[low.length - 1],
-    high: high[high.length - 1],
-    vocals: vocStereo,
-    inst: instStereo,
-  };
-
-  const stems = ctx.createGain();
-  g.bass.connect(stems);
-  merge.connect(stems);
-  g.high.connect(stems);
-
-  // --- 10-band graphic EQ ---
-  g.eq = EQ_FREQS.map((f, i) => {
-    const b = ctx.createBiquadFilter();
-    b.type = i === 0 ? 'lowshelf' : i === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking';
-    b.frequency.value = f;
-    b.Q.value = 1.1;
-    b.gain.value = 0;
-    return b;
-  });
-  chain(stems, ...g.eq);
-
-  // --- Pitch shift (transpose) ---
-  g.pitch = new AudioWorkletNode(ctx, 'pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-  g.eq[g.eq.length - 1].connect(g.pitch);
-
-  g.master = ctx.createGain();
-  g.pitch.connect(g.master);
+  // --- Stem split, EQ, pitch and master (shared with instant export) ---
+  Object.assign(g, LMGraph.buildMixGraph(ctx, src));
   g.master.connect(ctx.destination);
-  g.taps.master = g.master;
 
   g.outAn = ctx.createAnalyser();
   g.outAn.fftSize = 4096;
@@ -241,19 +150,8 @@ function build() {
 function apply(s) {
   if (s) settings = s;
   if (!ctx || !settings) return;
-  const T = ctx.currentTime;
-  const set = (p, v) => p.setTargetAtTime(v, T, 0.03);
-  const anySolo = Object.values(settings.solo).some(Boolean);
-  for (const k of ['vocals', 'inst', 'bass', 'high']) {
-    let v = settings.stems[k];
-    if (settings.mute[k] || (anySolo && !settings.solo[k])) v = 0;
-    set(g[k].gain, v);
-  }
-  g.eq.forEach((f, i) => set(f.gain, settings.eqOn ? settings.eq[i] : 0));
-  set(g.master.gain, settings.master);
-  set(g.metro.gain, settings.metro.vol);
-  const p = settings.pitch || { semi: 0, cents: 0 };
-  g.pitch.parameters.get('ratio').setValueAtTime(Math.pow(2, (p.semi + p.cents / 100) / 12), T);
+  LMGraph.applyMix(ctx, g, settings);
+  g.metro.gain.setTargetAtTime(settings.metro.vol, ctx.currentTime, 0.03);
   grid.period = 60 / effectiveBpm();
 }
 

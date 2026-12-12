@@ -377,6 +377,7 @@ function buildRecord() {
   pick.appendChild(allStems);
   $('#recRestart').onchange = (e) => { S.rec.restart = e.target.checked; commit(); };
   $('#recAutosave').onchange = (e) => { S.rec.autosave = e.target.checked; commit(); };
+  $('#instantBtn').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('export.html') });
 
   $('#recBtn').onclick = async () => {
     showError('');

@@ -1,0 +1,32 @@
+body { width: auto; max-width: 680px; margin: 0 auto; padding: 24px 16px 40px; min-height: 100vh; }
+.brand { font-size: 20px; }
+.brand .sub { color: var(--dim); font-weight: 500; font-size: 14px; margin-left: 6px; }
+.lead { color: var(--dim); margin: 6px 0 16px; font-size: 14px; }
+
+.drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border: 2px dashed #3a3e55; border-radius: 14px; padding: 34px 16px; text-align: center;
+  cursor: pointer; margin-bottom: 14px; background: var(--card); transition: .15s;
+}
+.drop:hover, .drop.over { border-color: var(--acc); background: #1d1b2e; }
+.drop .dropIcon { font-size: 28px; color: var(--acc); }
+.drop small { color: var(--dim); }
+
+.card .check { margin: 8px 0 0; }
+.chips.left { justify-content: flex-start; flex-wrap: wrap; }
+.chips button { font-size: 12px; padding: 4px 10px; }
+.mixSummary { color: var(--dim); font-size: 12px; margin: 4px 0 0 22px; }
+
+.job { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.job .top { display: flex; align-items: baseline; gap: 8px; }
+.job .top b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job .top small { color: var(--dim); white-space: nowrap; }
+.job .info { color: var(--acc2); font-size: 12px; margin-top: 3px; min-height: 16px; }
+.job .status { color: var(--dim); font-size: 12px; margin-top: 6px; }
+.job .status.err { color: var(--warn); }
+.bar { height: 6px; background: #2b2e40; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width .15s; }
+.job .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.job .files button { font-size: 12px; padding: 4px 10px; }
+.job .files button small { color: var(--dim); margin-left: 4px; }
+.job .files button.all { background: var(--acc); border-color: var(--acc); }
