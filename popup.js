@@ -55,10 +55,34 @@ let live = false; // engine capturing *this* tab
 let engineUp = false;
 let lastStatus = null;
 
+// Must match ENGINE_BUILD in offscreen.js.
+const ENGINE_BUILD = 3;
+
 // ---------------- messaging ----------------
 async function send(msg) {
   try { return await chrome.runtime.sendMessage({ target: 'offscreen', ...msg }); }
   catch { return null; }
+}
+// Like send(), but always resolves to {ok, error} with the real reason on failure.
+async function sendChecked(msg) {
+  try {
+    const r = await chrome.runtime.sendMessage({ target: 'offscreen', ...msg });
+    return r || { ok: false, error: 'The audio engine did not answer. Reload LazyMusician in chrome://extensions and try again.' };
+  } catch (e) {
+    return { ok: false, error: 'Audio engine not reachable (' + (e.message || e) + ').' };
+  }
+}
+
+// An engine left running from an older version (files updated without reloading the extension)
+// doesn't understand newer messages. Close it so a fresh one starts with the current code.
+async function ensureFreshEngine() {
+  if (!(await offscreenExists())) return true;
+  const st = await send({ type: 'status' });
+  if (st && st.build === ENGINE_BUILD) return true;
+  try { await chrome.offscreen.closeDocument(); } catch {}
+  engineUp = false;
+  live = false;
+  return false;
 }
 async function offscreenExists() {
   const c = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
@@ -97,11 +121,12 @@ async function toggle() {
 async function startCapture() {
   showError('');
   try {
+    await ensureFreshEngine();
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
     await ensureOffscreen();
     engineUp = true;
-    const r = await send({ type: 'start', streamId, settings: S, tab: { id: tab.id, title: tab.title } });
-    if (!r || !r.ok) throw new Error((r && r.error) || 'Audio engine did not respond.');
+    const r = await sendChecked({ type: 'start', streamId, settings: S, tab: { id: tab.id, title: tab.title } });
+    if (!r.ok) throw new Error(r.error || 'Audio engine did not respond.');
     live = true;
     if (S.speed !== 1) applySpeed();
   } catch (e) {
@@ -358,11 +383,16 @@ function buildRecord() {
     if (lastStatus && lastStatus.rec) { send({ type: 'recStop' }); return; }
     const which = REC_TRACKS.map((t) => t.k).filter((k) => S.rec[k]);
     if (!which.length) { showError('Pick at least one track to record.'); return; }
+    if (live && !(await ensureFreshEngine())) live = false; // outdated engine: restart it
     if (!live && !(await startCapture())) return; // Record starts capturing this tab by itself
     send({ type: 'set', settings: S }); // engine needs the latest auto-save choice
     await runInPage('prep', S.rec.restart, String(Date.now()));
-    const r = await send({ type: 'recStart', which });
-    if (!r || !r.ok) { showError((r && r.error) || 'Could not start recording.'); return; }
+    const r = await sendChecked({ type: 'recStart', which });
+    if (!r.ok) {
+      if (S.rec.restart) runInPage('play'); // don't leave the song paused
+      showError('Could not start recording: ' + r.error);
+      return;
+    }
     if (S.rec.restart) setTimeout(() => runInPage('play'), 120);
   };
 }
@@ -578,6 +608,12 @@ function drawSpectrum(bands) {
   $('#redetect').onclick = () => send({ type: 'reset' });
   renderState();
 
+  if (!chrome.downloads || !chrome.scripting) {
+    showError('LazyMusician was updated but not reloaded. Open chrome://extensions and press ↻ on LazyMusician.');
+  }
+  if (!(await ensureFreshEngine())) {
+    showError('LazyMusician was updated, so its audio engine restarted. Press Start or Record again.');
+  }
   engineUp = await offscreenExists();
   const poll = async () => {
     if (engineUp) renderStatus(await send({ type: 'status' }));

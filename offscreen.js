@@ -12,6 +12,9 @@
 
 const { detectKey, chromaFromSpectrum, detectTempo, median } = self.StemAnalysis;
 
+// Bump together with ENGINE_BUILD in popup.js whenever the popup<->engine messages change.
+// The popup restarts an engine whose build doesn't match (e.g. files updated without a reload).
+const ENGINE_BUILD = 3;
 const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const X_LOW = 200;
 const X_HIGH = 5000;
@@ -68,7 +71,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendResponse(getStatus());
       break;
     case 'recStart':
-      sendResponse(recStart(msg.which));
+      try { sendResponse(recStart(msg.which)); }
+      catch (e) { rec = null; sendResponse({ ok: false, error: 'Recorder error: ' + (e && e.message || e) }); }
       break;
     case 'recStop':
       recStop();
@@ -468,12 +472,13 @@ function spectrumBands(n = 48) {
 }
 
 function getStatus() {
-  if (!ctx) return { active: false, ...recStatus() };
+  if (!ctx) return { active: false, build: ENGINE_BUILD, ...recStatus() };
   const max = Math.max(...chromaAcc) || 1;
   const now = ctx.currentTime;
   const hasGrid = settings.metro.on || tempo.bpm > 0;
   return {
     active: true,
+    build: ENGINE_BUILD,
     tab: tabInfo,
     bpm: tempo.bpm ? tempo.bpm * (settings.metro.mult || 1) : 0,
     bpmConf: tempo.conf,
