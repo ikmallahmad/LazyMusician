@@ -18,10 +18,12 @@ It opens as a **side panel** next to the page, with a navigation rail, a **Dashb
 - **BPM detection** with beat lights.
 - **Metronome** that can follow the song's detected beat, or run manually with tap tempo, ½ / ×2, accented downbeats and its own volume.
 
-## Install (developer mode)
-1. Open `chrome://extensions` (or `edge://extensions`).
+## Install
+**[⬇ Download the latest release](https://github.com/ikmallahmad/LazyMusician/releases/latest)** (the `LazyMusician-<version>.zip` file), and unzip it.
+
+1. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`).
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and choose the project folder (the one that contains `manifest.json`).
+3. Click **Load unpacked** and choose the unzipped folder (the one that contains `manifest.json`).
 4. Pin the extension and play a song. Click the LazyMusician icon: the side panel opens and starts listening to that tab (or press **Start**).
 
 Chrome only lets an extension capture a tab after you click its icon on that tab. If you switch to another tab, click the icon once there too.
