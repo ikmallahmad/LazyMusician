@@ -1,0 +1,186 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LazyMusician</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <!-- ============ Navigation rail ============ -->
+      <nav class="rail" id="nav">
+        <div class="logo" title="LazyMusician">LM</div>
+        <button data-page="dashboard" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Dashboard</span></button>
+        <button data-page="stems"><svg viewBox="0 0 24 24"><path d="M6 3v18M12 3v18M18 3v18"/><rect x="3.5" y="13" width="5" height="3.5" rx="1"/><rect x="9.5" y="6" width="5" height="3.5" rx="1"/><rect x="15.5" y="10" width="5" height="3.5" rx="1"/></svg><span>Stems</span></button>
+        <button data-page="tuner"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-6"/><circle cx="12" cy="16" r="1.6"/><path d="M4 20h16"/></svg><span>Tuner</span></button>
+        <button data-page="pitch"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 4l-3 3M7 4l3 3"/><path d="M17 20V4M17 20l-3-3M17 20l3-3"/></svg><span>Pitch &amp; Speed</span></button>
+        <button data-page="metronome"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5L9 3z"/><path d="M12 15l5-8"/><path d="M7 15h10"/></svg><span>Metronome</span></button>
+        <button data-page="eq"><svg viewBox="0 0 24 24"><path d="M4 20V10M9 20V4M14 20v-8M19 20V7"/></svg><span>Equalizer</span></button>
+        <button data-page="export"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg><span>Export</span></button>
+      </nav>
+
+      <div class="main">
+        <!-- ============ Top bar ============ -->
+        <header class="topbar">
+          <div class="crumb"><span class="brand">LAZYMUSICIAN</span><span class="sep">/</span><span id="pageTitle">Dashboard</span></div>
+          <button id="power" class="pill solid">Start</button>
+        </header>
+        <div class="status"><i id="liveDot"></i><span id="where">Play music in this tab, then press Start.</span></div>
+        <div id="error" class="error" hidden></div>
+
+        <!-- ============ Dashboard ============ -->
+        <section class="page" data-page="dashboard">
+          <div class="grid">
+            <div class="card wide hero">
+              <div class="cell">
+                <div class="label">Key</div>
+                <div class="big" id="key">—</div>
+                <div class="sub" id="keySub">Listening…</div>
+              </div>
+              <div class="cell">
+                <div class="label">Tempo</div>
+                <div class="big"><span id="bpm">—</span><small>BPM</small></div>
+                <div class="beats" id="beats"></div>
+              </div>
+              <div class="chroma" id="chroma"></div>
+              <button class="link reset" id="redetect" title="Forget what was heard and detect again">Re-detect</button>
+            </div>
+
+            <div class="card link-card" data-go="tuner">
+              <div class="card-head"><h3>Tuner</h3><span class="go">Open →</span></div>
+              <div class="mini-tuner"><b id="dNote">—</b><div><div id="dHz">— Hz</div><small id="dCents">Waiting for sound</small></div></div>
+              <div class="kv"><span>Chord</span><b id="dChord">—</b></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h3>Quick controls</h3></div>
+              <div class="qrow"><span>Transpose</span><button class="pill sq" id="dSemiDown">−</button><b id="dSemi">0</b><button class="pill sq" id="dSemiUp">+</button></div>
+              <div class="qrow"><span>Speed</span><div class="chips tight" id="dSpeed"></div></div>
+              <div class="qrow"><span>Metronome</span><label class="switch"><input type="checkbox" id="dMetro" /><span></span></label></div>
+            </div>
+
+            <div class="card wide">
+              <div class="card-head"><h3>Stems</h3><span class="go" data-go="stems">Open mixer →</span></div>
+              <div class="chips" id="dPresets"></div>
+              <div class="dstems" id="dStems"></div>
+            </div>
+
+            <div class="card wide">
+              <div class="card-head"><h3>Export</h3></div>
+              <div class="row">
+                <button class="pill solid" data-go="export" data-tab="instant">Instant export a file</button>
+                <button class="pill rec" id="dRec">● Record this tab</button>
+              </div>
+              <div class="sub" id="dRecInfo"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ Stems ============ -->
+        <section class="page" data-page="stems" hidden>
+          <div class="page-head"><h1>Stems</h1><p>Turn parts of the song up, down or off. Solo a part to hear only that.</p></div>
+          <div class="chips" id="stemPresets"></div>
+          <div id="stems"></div>
+          <div class="slider iso"><span>Isolation</span><input type="range" id="isolation" min="0" max="1" step="0.05" /><output id="isolationOut"></output></div>
+          <p class="hint">Natural keeps the sound full. Strong cuts more of the background but can sound thinner.</p>
+          <details class="how">
+            <summary>How the separation works</summary>
+            <p>Each moment of the song is split into 1,000+ frequency slices. Every slice is sorted by three cues: is it a <b>short hit</b> (drums) or a <b>held tone</b>, is it in the <b>centre</b> of the stereo mix where lead vocals sit, and is it in the <b>bass register</b> or one of the bass note's overtones. The four stems always add back up to the original song.</p>
+            <p>It runs live with about 45 ms of delay, but it isn't an AI model. Centred instruments that hold notes (a mono synth, a centred piano) can leak into Vocals, and the vocal's reverb goes to Other.</p>
+          </details>
+        </section>
+
+        <!-- ============ Tuner ============ -->
+        <section class="page" data-page="tuner" hidden>
+          <div class="page-head"><h1>Tuner</h1><p>The note you hear right now, its frequency and how far it is from perfect pitch.</p></div>
+          <div class="tuner">
+            <div class="tnote"><span id="tNote">—</span><sub id="tOct"></sub></div>
+            <div class="tinfo">
+              <div class="thz" id="tHz">— Hz</div>
+              <div class="needle"><b></b><i id="tNeedle"></i></div>
+              <div class="tcents" id="tCents">Waiting for sound</div>
+            </div>
+          </div>
+          <div class="kv"><span>Chord now</span><b id="tChord">—</b></div>
+          <div class="kv"><span>Song tuning</span><b id="tRef">—</b><button class="pill" id="tRetune" disabled>Retune to A440</button></div>
+          <p class="hint">Tune your guitar to the note shown, or press Retune to bring the song to standard A440 tuning.</p>
+        </section>
+
+        <!-- ============ Pitch & speed ============ -->
+        <section class="page" data-page="pitch" hidden>
+          <div class="page-head"><h1>Pitch &amp; Speed</h1><p>Change the key to fit your voice or capo, and slow down hard parts without changing the pitch.</p></div>
+          <div class="stepper">
+            <span class="lbl">Transpose</span>
+            <button class="pill sq" id="semiDown">−</button>
+            <div class="val"><span id="semi">0</span><small id="newKey">semitones</small></div>
+            <button class="pill sq" id="semiUp">+</button>
+          </div>
+          <div class="slider"><span>Fine tune</span><input type="range" id="cents" min="-50" max="50" step="1" /><output id="centsOut"></output></div>
+          <div class="slider"><span>Speed</span><input type="range" id="speed" min="0.25" max="2" step="0.05" /><output id="speedOut"></output></div>
+          <div class="chips" id="speedChips"></div>
+          <p class="hint" id="speedHint">Speed keeps the pitch. It controls the video or audio player in this tab.</p>
+          <button class="link" id="psReset">Reset pitch and speed</button>
+        </section>
+
+        <!-- ============ Metronome ============ -->
+        <section class="page" data-page="metronome" hidden>
+          <div class="page-head"><h1>Metronome</h1><p>A click that locks to the song's beat, or set your own tempo.</p></div>
+          <div class="row"><label class="check big-check"><input type="checkbox" id="metroOn" /> Metronome on</label></div>
+          <div class="stepper">
+            <button class="pill sq" id="bpmDown">−</button>
+            <div class="val"><span id="metroBpm">120</span><small id="metroMode">manual</small></div>
+            <button class="pill sq" id="bpmUp">+</button>
+            <button class="pill sq" id="half">½</button>
+            <button class="pill sq" id="double">×2</button>
+            <button class="pill solid" id="tap">Tap</button>
+          </div>
+          <div class="row">
+            <label class="check"><input type="checkbox" id="metroAuto" /> Follow the song</label>
+            <label class="check">Beats per bar
+              <select id="metroBeats"><option value="1">None</option><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+            </label>
+          </div>
+          <div class="slider"><span>Click volume</span><input type="range" id="metroVol" min="0" max="1.5" step="0.01" /></div>
+        </section>
+
+        <!-- ============ Equalizer ============ -->
+        <section class="page" data-page="eq" hidden>
+          <div class="page-head"><h1>Equalizer</h1><p>Shape the tone of the whole mix.</p></div>
+          <div class="row"><select id="eqPreset"></select><label class="check"><label class="switch"><input type="checkbox" id="eqOn" /><span></span></label> EQ on</label></div>
+          <div class="eqwrap">
+            <canvas id="spec" width="680" height="220"></canvas>
+            <div class="eq" id="eq"></div>
+          </div>
+          <div class="slider"><span>Master volume</span><input type="range" id="master" min="0" max="2" step="0.01" /><output id="masterOut"></output></div>
+        </section>
+
+        <!-- ============ Export ============ -->
+        <section class="page" data-page="export" hidden>
+          <div class="page-head"><h1>Export</h1><p>Save the master and stems as WAV files.</p></div>
+          <div class="tabs" id="expTabs">
+            <button data-tab="instant" class="on">Instant (song file)</button>
+            <button data-tab="record">Record this tab</button>
+          </div>
+          <div class="tabpane" data-tab="instant">
+            <iframe id="exportFrame" title="Instant export" src="about:blank"></iframe>
+          </div>
+          <div class="tabpane" data-tab="record" hidden>
+            <p class="sub">Records what is playing in this tab, in real time.</p>
+            <div class="chips" id="recPick"></div>
+            <label class="check"><input type="checkbox" id="recRestart" /> Restart the song and stop at the end</label>
+            <label class="check"><input type="checkbox" id="recAutosave" /> Save files automatically when done</label>
+            <button class="pill rec" id="recBtn">● Record</button>
+            <div class="recLive" id="recLive" hidden></div>
+            <div id="takes"></div>
+            <p class="hint"><b>Master</b> is exactly what you hear, without the metronome. <b>Stems</b> are saved raw at full volume. Takes are kept until you close the browser.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
