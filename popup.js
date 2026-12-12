@@ -56,7 +56,7 @@ let engineUp = false;
 let lastStatus = null;
 
 // Must match ENGINE_BUILD in offscreen.js.
-const ENGINE_BUILD = 3;
+const ENGINE_BUILD = 4;
 
 // ---------------- messaging ----------------
 async function send(msg) {
@@ -169,7 +169,7 @@ function buildStems() {
   const chips = $('#stemPresets');
   for (const name of Object.keys(STEM_PRESETS)) {
     const b = document.createElement('button');
-    b.className = 'ghost';
+    b.className = 'pill';
     b.textContent = name;
     b.onclick = () => { Object.assign(S, STEM_PRESETS[name]()); if (!S.stems) S.stems = { ...DEFAULTS.stems }; commit(); };
     chips.appendChild(b);
@@ -292,7 +292,7 @@ function buildPitch() {
   const chips = $('#speedChips');
   for (const v of SPEED_CHIPS) {
     const b = document.createElement('button');
-    b.className = 'ghost';
+    b.className = 'pill';
     b.dataset.v = v;
     b.textContent = v + '×';
     b.onclick = () => setSpeed(v);
@@ -360,14 +360,14 @@ function buildRecord() {
   const pick = $('#recPick');
   for (const t of REC_TRACKS) {
     const b = document.createElement('button');
-    b.className = 'ghost';
+    b.className = 'pill';
     b.dataset.k = t.k;
     b.textContent = t.name;
     b.onclick = () => { S.rec[t.k] = !S.rec[t.k]; commit(); };
     pick.appendChild(b);
   }
   const allStems = document.createElement('button');
-  allStems.className = 'ghost';
+  allStems.className = 'pill';
   allStems.textContent = 'All';
   allStems.onclick = () => {
     const on = !REC_TRACKS.every((t) => S.rec[t.k]);
@@ -442,7 +442,7 @@ function renderRecord(st) {
     const len = document.createElement('small');
     len.textContent = fmtTime(take.seconds);
     const del = document.createElement('button');
-    del.className = 'ghost tiny';
+    del.className = 'pill tiny';
     del.textContent = '✕';
     del.title = 'Delete this take';
     del.onclick = () => send({ type: 'deleteTake', id: take.id });
@@ -458,7 +458,7 @@ function renderRecord(st) {
     }
     for (const f of take.files) {
       const b = document.createElement('button');
-      b.className = 'ghost';
+      b.className = 'pill';
       b.innerHTML = `⬇ ${f.label}<small>${fmtSize(f.bytes)}</small>`;
       b.onclick = () => download(take, f);
       files.appendChild(b);
@@ -557,21 +557,63 @@ function renderStatus(st) {
   if (st.key) {
     $('#key').textContent = st.key.short;
     const pct = Math.round(Math.max(0, st.key.conf) * 100);
-    $('#keySub').textContent = `${st.key.name} · ${st.key.camelot} · ${pct}%  (alt ${st.alt.name})`;
+    $('#keySub').textContent = `${st.key.name} · ${st.key.camelot} · ${pct >= 60 ? 'sure' : pct >= 25 ? 'likely' : 'maybe ' + st.alt.short}`;
   } else {
     $('#key').textContent = '—';
-    $('#keySub').textContent = 'listening…';
+    $('#keySub').textContent = 'Listening…';
   }
   $('#bpm').textContent = st.bpm ? Math.round(st.bpm) : '—';
   const rootPc = st.key ? NOTES.indexOf(st.key.short.replace('m', '')) : -1;
   $('#chroma').querySelectorAll('b').forEach((b, i) => {
-    b.style.height = Math.max(2, (st.chroma[i] || 0) * 30) + 'px';
+    b.style.height = Math.max(2, (st.chroma[i] || 0) * 32) + 'px';
     b.classList.toggle('root', i === rootPc);
   });
+  renderTuner(st.tuner);
   renderBeats(st.tab && st.tab.id === tab.id ? st.beat : null);
   renderMetroBpm();
   renderPitch();
   drawSpectrum(st.spectrum);
+}
+
+// Tuner. The analyser listens before pitch shifting, so add transpose + fine tune to show what you hear.
+let tunerHold = 0;
+function renderTuner(t) {
+  if (!t) return;
+  const shift = S.pitch.semi * 100 + S.pitch.cents; // cents
+  if (t.note) {
+    tunerHold = 8;
+    const f = t.note.f * Math.pow(2, shift / 1200);
+    const midiF = 69 + 12 * Math.log2(f / 440);
+    const midi = Math.round(midiF), off = Math.round((midiF - midi) * 100);
+    $('#tNote').textContent = NOTES[((midi % 12) + 12) % 12];
+    $('#tOct').textContent = Math.floor(midi / 12) - 1;
+    $('#tHz').textContent = f.toFixed(1) + ' Hz';
+    const n = $('#tNeedle');
+    n.style.left = 50 + Math.max(-50, Math.min(50, off)) + '%';
+    n.classList.toggle('ok', Math.abs(off) <= 5);
+    $('#tCents').textContent = Math.abs(off) <= 5 ? 'In tune' : off > 0 ? `${off} cents sharp` : `${-off} cents flat`;
+  } else if (tunerHold > 0 && --tunerHold === 0) {
+    $('#tNote').textContent = '—'; $('#tOct').textContent = ''; $('#tHz').textContent = '— Hz';
+    $('#tCents').textContent = 'Waiting for sound';
+    $('#tNeedle').style.left = '50%'; $('#tNeedle').classList.remove('ok');
+  }
+  if (t.chord) {
+    const pc = parseInt(t.chord, 10), shiftSemi = Math.round(shift / 100);
+    $('#tChord').textContent = NOTES[(((pc + shiftSemi) % 12) + 12) % 12] + (t.chord.endsWith('m') ? 'm' : '');
+  }
+  const btn = $('#tRetune');
+  if (t.refConf > 0.25) {
+    const ref = t.refCents, a4 = 440 * Math.pow(2, ref / 1200);
+    const heard = ref + S.pitch.cents;
+    $('#tRef').textContent = Math.abs(ref) < 3
+      ? 'Standard (A = 440 Hz)'
+      : `A = ${a4.toFixed(1)} Hz (${ref > 0 ? '+' : ''}${Math.round(ref)} cents)`;
+    btn.disabled = Math.abs(Math.round(heard)) < 3 || Math.abs(ref) > 50;
+    btn.textContent = Math.abs(Math.round(heard)) < 3 && Math.abs(ref) >= 3 ? 'Retuned to A440' : 'Retune to A440';
+  } else {
+    $('#tRef').textContent = 'Measuring…';
+    btn.disabled = true;
+  }
 }
 
 function drawSpectrum(bands) {
@@ -580,8 +622,8 @@ function drawSpectrum(bands) {
   if (!bands) return;
   const w = c.width / bands.length;
   const grad = x.createLinearGradient(0, c.height, 0, 0);
-  grad.addColorStop(0, '#7c5cff');
-  grad.addColorStop(1, '#22d3ee');
+  grad.addColorStop(0, 'rgba(22,22,22,0.55)');
+  grad.addColorStop(1, 'rgba(200,245,208,0.9)');
   x.fillStyle = grad;
   bands.forEach((v, i) => {
     const h = (v / 255) * c.height;
@@ -607,6 +649,12 @@ function drawSpectrum(bands) {
   $('#master').oninput = (e) => { S.master = +e.target.value; commit(); };
   $('#power').onclick = toggle;
   $('#redetect').onclick = () => send({ type: 'reset' });
+  $('#tRetune').onclick = () => {
+    const t = lastStatus && lastStatus.tuner;
+    if (!t) return;
+    S.pitch.cents = Math.max(-50, Math.min(50, -Math.round(t.refCents)));
+    commit();
+  };
   renderState();
 
   if (!chrome.downloads || !chrome.scripting) {

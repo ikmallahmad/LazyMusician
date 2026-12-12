@@ -8,7 +8,8 @@ A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify 
 - **⚡ Instant Export**: drop a song file (MP3, WAV, M4A, FLAC, OGG…) and get the master and any stems as WAV files in seconds, without playing the song. It also shows the song’s key and BPM. A 4-minute song exports all 5 tracks in about 15 seconds. Open it from the popup’s **Instant export** button.
 - **Record & Export** (live, for streaming sites): save the **Master** (exactly what you hear) and/or each **stem** (Vocals, Guitar/Keys, Bass, Cymbals) as separate WAV files. Just press Record: it starts capturing the tab, rewinds the song, records it, stops when the song ends and saves the files to `Downloads/LazyMusician/` automatically, even if the popup is closed.
 - **10-band EQ** with presets and a live spectrum.
-- **Key detection** (for example `Am · 8A`), with a second-best guess and a chroma display.
+- **Key detection** (for example `Am · 8A`). It reads the chords and the bass the way a musician would, with a chroma display.
+- **Tuner**: shows the note you hear, its frequency in Hz and how many cents sharp or flat it is, plus the chord playing now. It also measures the song's own tuning (for example A = 432 Hz) and can retune the song to standard A440 in one click.
 - **BPM detection** with beat lights.
 - **Metronome** that can follow the song's detected beat, or run manually with tap tempo, ½ / ×2, accented downbeats and its own volume.
 
@@ -23,7 +24,7 @@ A Chrome / Edge extension that works on any tab playing audio (YouTube, Spotify 
 |---|---|
 | `popup.*` | Control panel. Settings are saved in `chrome.storage`. |
 | `offscreen.js` | Audio engine. It captures the tab with `tabCapture`, then runs the Web Audio graph, the metronome scheduler and the analysis. |
-| `analysis.js` | Key detection (chroma + Krumhansl profiles) and tempo/phase detection (onset autocorrelation + comb filter). Pure JS, so it can be tested in Node. |
+| `analysis.js` | Key detection, tuner and tempo. Key: tuning-corrected spectral peaks → NNLS note transcription (harmonic templates) → chords and bass per frame → each key scored on its note profile, diatonic chords, how often the tonic chord sounds, V→I cadences and the bass. It scored 79% exact on a 144-song synthetic test, up from 65% for the old profile-only method. Tempo/phase uses onset autocorrelation plus a comb filter. Pure JS, so it can be tested in Node. |
 | `graph.js` | The shared mixing graph (stem split, EQ, transpose, master), used by both live mode and instant export so they sound the same. |
 | `export.*` | Instant export page: decodes the file and renders each track with an `OfflineAudioContext`, much faster than real time. |
 | `worklet.js` | AudioWorklets: the onset-strength envelope (for BPM), the real-time pitch shifter (two crossfaded delay-line read heads, about 30 ms latency), and the recorder (16-bit PCM, with every track of a take starting and stopping on the same sample). |

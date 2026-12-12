@@ -1,7 +1,7 @@
 // Instant export: decode a song file and render the master + stems with an OfflineAudioContext,
 // which runs much faster than real time. Uses the same mixing graph as live mode (graph.js).
 const $ = (s) => document.querySelector(s);
-const { detectKey, chromaFromSpectrum, detectTempo } = self.StemAnalysis;
+const { createKeyAccumulator, detectTempo } = self.StemAnalysis;
 
 const TRACKS = [
   { k: 'master', label: 'Master', name: 'Master' },
@@ -168,10 +168,10 @@ function fft(re, im) {
 function analyse(buffer) {
   const sr = buffer.sampleRate, n = buffer.length;
   const L = buffer.getChannelData(0), R = buffer.getChannelData(1);
-  // Key: chroma from ~400 spectra spread across the song
+  // Key: chord-aware detector over ~400 spectra spread across the song
   const N = 16384, win = new Float32Array(N);
   for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1));
-  const chroma = new Float64Array(12);
+  const acc = createKeyAccumulator();
   const frames = Math.min(400, Math.floor(n / N));
   const re = new Float64Array(N), im = new Float64Array(N), db = new Float32Array(N / 2);
   for (let f = 0; f < frames; f++) {
@@ -179,10 +179,11 @@ function analyse(buffer) {
     for (let i = 0; i < N; i++) { re[i] = 0.5 * (L[off + i] + R[off + i]) * win[i]; im[i] = 0; }
     fft(re, im);
     for (let i = 0; i < N / 2; i++) db[i] = 10 * Math.log10((re[i] * re[i] + im[i] * im[i]) / (N * N) + 1e-20);
-    const c = chromaFromSpectrum(db, sr / N);
-    if (c) for (let k = 0; k < 12; k++) chroma[k] += c[k];
+    acc.add(db, sr / N);
   }
-  const key = chroma.some((x) => x > 0) ? detectKey(chroma)[0] : null;
+  const ranked = acc.result();
+  const key = ranked.length ? ranked[0] : null;
+  const tuning = acc.tuning();
 
   // BPM: same onset envelope as the live worklet, over the middle 60 s of the song
   const hop = 512, aLow = 1 - Math.exp((-2 * Math.PI * 150) / sr), aHigh = 1 - Math.exp((-2 * Math.PI * 4000) / sr);
@@ -201,7 +202,7 @@ function analyse(buffer) {
     }
   }
   const tempo = detectTempo(env, hop / sr);
-  return { key, bpm: tempo ? tempo.bpm : 0 };
+  return { key, bpm: tempo ? tempo.bpm : 0, tuning: tuning.conf > 0.25 ? tuning.cents : null };
 }
 
 // ---------------- jobs ----------------
@@ -241,7 +242,7 @@ async function runJob(file, el) {
     await new Promise((r) => setTimeout(r, 0));
     const a = analyse(buffer);
     el.querySelector('.info').textContent =
-      [a.key && `Key ${a.key.short} (${a.key.camelot})`, a.bpm && `${Math.round(a.bpm)} BPM`].filter(Boolean).join(' · ');
+      [a.key && `Key ${a.key.name} (${a.key.camelot})`, a.bpm && `${Math.round(a.bpm)} BPM`, a.tuning != null && (Math.abs(a.tuning) < 3 ? 'Tuned to A440' : `Tuned A = ${(440 * Math.pow(2, a.tuning / 1200)).toFixed(1)} Hz`)].filter(Boolean).join(' · ');
 
     const name = baseName(file);
     const results = [];
