@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LazyMusician – EQ, Stems, Key & BPM",
   "short_name": "LazyMusician",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Live EQ, stem mixing (vocals / guitar / bass / cymbals), key & BPM detection and a synced metronome for any tab playing audio.",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "storage", "activeTab", "scripting", "downloads"],
