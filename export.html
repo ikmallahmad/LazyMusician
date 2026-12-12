@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LazyMusician – Instant Export</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="export.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="logo">◐</span> LazyMusician <span class="sub">Instant Export</span></div>
+    </header>
+    <p class="lead">Drop a song file and get the master and stems in seconds. No need to play the song.</p>
+
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.webm" multiple hidden />
+      <div class="dropIcon">⬆</div>
+      <div><b>Drop song files here</b> or click to choose</div>
+      <small>MP3, WAV, M4A, FLAC, OGG… — files stay on your computer</small>
+    </label>
+
+    <section class="card">
+      <div class="row head"><h2>Export</h2></div>
+      <div class="chips left" id="pick"></div>
+      <label class="check"><input type="checkbox" id="useMix" /> Master uses my mix settings</label>
+      <div class="mixSummary" id="mixSummary"></div>
+      <label class="check"><input type="checkbox" id="stemsFx" /> Apply transpose &amp; speed to stems too</label>
+      <label class="check"><input type="checkbox" id="autoDl" /> Save files to Downloads/LazyMusician automatically</label>
+    </section>
+
+    <div id="error" class="error" hidden></div>
+    <div id="jobs"></div>
+
+    <p class="hint">Mix settings come from the LazyMusician popup: stem volumes, mute/solo, EQ, transpose, speed and master volume. Stems use the same frequency/stereo split as live mode, not AI separation.</p>
+
+    <script src="analysis.js"></script>
+    <script src="graph.js"></script>
+    <script src="export.js"></script>
+  </body>
+</html>

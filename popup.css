@@ -97,6 +97,9 @@ input[type=range] { accent-color: var(--acc); width: 100%; }
 #semi.down { color: #f5c542; }
 
 /* record */
+.instant { display: block; width: 100%; margin: 4px 0 8px; padding: 9px 10px; background: var(--acc); border-color: var(--acc); font-weight: 700; text-align: left; }
+.instant small { display: block; font-weight: 400; font-size: 11px; opacity: .85; }
+.or { color: var(--dim); font-size: 11px; margin-bottom: 4px; }
 .rec { background: transparent; color: var(--warn); border-color: var(--warn); font-weight: 700; }
 .rec.on { background: var(--warn); color: #fff; animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .65; } }
