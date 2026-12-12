@@ -25,7 +25,7 @@ METRONOME — Locks to the song's beat, or use tap tempo and accented downbeats.
 
 EQUALIZER — A 10-band EQ with presets and a live spectrum.
 
-EXPORT — One click on "Process this song" saves the master and all four stems as WAV files. Have the song file? Instant Export turns your own MP3, WAV, FLAC or M4A into stems in seconds.
+EXPORT — One click on "Process this song" saves the master and all four stems as WAV files. Have the song file? Instant Export turns your own MP3, WAV, FLAC or M4A into stems without playing it. Then download everything as one ZIP, or just the tracks you need.
 
 Everything runs on your computer. No account, no uploads, no tracking.
 

@@ -419,9 +419,9 @@ const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 
 const safeName = (s) =>
   (s || 'Recording').replace(/ - YouTube$/, '').replace(/[\\/:*?"<>|~]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'Recording';
 
-function download(take, file) {
+function download(take, file, ext = 'wav') {
   chrome.downloads
-    .download({ url: file.url, filename: `LazyMusician/${safeName(take.name)} - ${file.label}.wav` })
+    .download({ url: file.url, filename: `LazyMusician/${safeName(take.name)} - ${file.label}.${ext}` })
     .catch((e) => showError('Download failed: ' + (e.message || e)));
 }
 
@@ -462,14 +462,25 @@ function renderRecord(st) {
     if (take.files.length > 1) {
       const all = document.createElement('button');
       all.className = 'all';
-      all.textContent = '⬇ All';
-      all.onclick = () => take.files.forEach((f) => download(take, f));
+      all.innerHTML = `Download all (ZIP)<small>${fmtSize(take.files.reduce((n, f) => n + f.bytes, 0))}</small>`;
+      all.onclick = async () => {
+        if (!take.zipUrl) {
+          all.disabled = true; all.textContent = 'Making ZIP…';
+          try {
+            const parts = await Promise.all(take.files.map(async (f) => ({ name: `${safeName(take.name)} - ${f.label}.wav`, blob: await (await fetch(f.url)).blob() })));
+            take.zipUrl = URL.createObjectURL(await LMZip.makeZip(parts));
+          } catch (e) { showError('Could not make the ZIP: ' + (e.message || e)); }
+          all.disabled = false;
+          all.innerHTML = `Download all (ZIP)<small>${fmtSize(take.files.reduce((n, f) => n + f.bytes, 0))}</small>`;
+        }
+        if (take.zipUrl) download(take, { url: take.zipUrl, label: 'Stems' }, 'zip');
+      };
       files.appendChild(all);
     }
     for (const f of take.files) {
       const b = document.createElement('button');
       b.className = 'pill';
-      b.innerHTML = `⬇ ${f.label}<small>${fmtSize(f.bytes)}</small>`;
+      b.innerHTML = `${f.label}<small>${fmtSize(f.bytes)}</small>`;
       b.onclick = () => download(take, f);
       files.appendChild(b);
     }

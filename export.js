@@ -71,7 +71,6 @@ function render() {
   document.querySelectorAll('#pick button').forEach((b) => b.classList.toggle('on', !!S.rec[b.dataset.k]));
   $('#useMix').checked = S.exp.useMix;
   $('#stemsFx').checked = S.exp.stemsFx;
-  $('#autoDl').checked = S.rec.autosave !== false;
   $('#mixSummary').textContent = S.exp.useMix ? mixSummary() : 'Master will be the original song.';
 }
 
@@ -239,10 +238,31 @@ const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 
 const baseName = (f) =>
   f.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|~]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '') || 'Song';
 
-function download(name, label, url) {
-  chrome.downloads
-    .download({ url, filename: `LazyMusician/${name} - ${label}.wav` })
+function download(name, label, url, ext = 'wav') {
+  return chrome.downloads
+    .download({ url, filename: `LazyMusician/${name} - ${label}.${ext}` })
     .catch((e) => showError('Download failed: ' + (e.message || e)));
+}
+
+// Pack every track of a job into one ZIP (built on first click, then reused).
+async function downloadZip(name, results, btn) {
+  if (!results.zipUrl) {
+    const label = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Making ZIP…';
+    try {
+      const zip = await LMZip.makeZip(results.map((r) => ({ name: `${name} - ${r.label}.wav`, blob: r.blob })));
+      results.zipUrl = URL.createObjectURL(zip);
+      results.zipSize = zip.size;
+    } catch (e) {
+      showError('Could not make the ZIP: ' + (e.message || e));
+      btn.innerHTML = label; btn.disabled = false;
+      return;
+    }
+    btn.disabled = false;
+    btn.innerHTML = `Download all (ZIP)<small>${fmtSize(results.zipSize)}</small>`;
+  }
+  download(name, 'Stems', results.zipUrl, 'zip');
 }
 
 function addJob(file) {
@@ -292,28 +312,29 @@ async function runJob(file, el) {
     await new Promise((r) => setTimeout(r, 0));
     const results = which.map((t) => {
       const blob = wavBlob(rendered[t.k]);
-      return { label: t.label, url: URL.createObjectURL(blob), bytes: blob.size };
+      return { label: t.label, blob, url: URL.createObjectURL(blob), bytes: blob.size };
     });
     bar.style.width = '100%';
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    status.textContent = `Done in ${secs} s` + (S.rec.autosave !== false ? ' · saved to Downloads/LazyMusician' : '');
+    status.textContent = `Done in ${secs} s. Choose what to download:`;
 
     const files = el.querySelector('.files');
     if (results.length > 1) {
       const all = document.createElement('button');
       all.className = 'all';
-      all.textContent = '⬇ All';
-      all.onclick = () => results.forEach((r) => download(name, r.label, r.url));
+      all.innerHTML = `Download all (ZIP)<small>${fmtSize(results.reduce((n, r) => n + r.bytes, 0))}</small>`;
+      all.onclick = () => downloadZip(name, results, all);
       files.appendChild(all);
     }
     for (const r of results) {
       const b = document.createElement('button');
-      b.className = 'ghost';
-      b.innerHTML = `⬇ ${r.label}<small>${fmtSize(r.bytes)}</small>`;
+      b.className = 'pill';
+      b.innerHTML = `${r.label}<small>${fmtSize(r.bytes)}</small>`;
+      b.title = `Download ${r.label} as WAV`;
       b.onclick = () => download(name, r.label, r.url);
       files.appendChild(b);
     }
-    if (S.rec.autosave !== false) results.forEach((r) => download(name, r.label, r.url));
+    // nothing is saved until the user picks: one ZIP, or single tracks
   } catch (e) {
     status.textContent = /decod|EncodingError|unable/i.test(String(e))
       ? 'Could not read this file. Try MP3, WAV, M4A, FLAC or OGG.'
@@ -341,7 +362,6 @@ async function runJob(file, el) {
 
   $('#useMix').onchange = (e) => { S.exp.useMix = e.target.checked; save(); };
   $('#stemsFx').onchange = (e) => { S.exp.stemsFx = e.target.checked; save(); };
-  $('#autoDl').onchange = (e) => { S.rec.autosave = e.target.checked; save(); };
 
   const input = $('#file'), drop = $('#drop');
   input.onchange = () => { [...input.files].forEach(addJob); input.value = ''; };
